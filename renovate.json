@@ -9,7 +9,6 @@
         "github-actions",
         "pre-commit",
         "poetry",
-        "npm",
         "mise"
     ],
     "packageRules": [
