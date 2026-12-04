@@ -195,6 +195,7 @@ poetry run mutmut results
 The project uses [ruff](https://github.com/astral-sh/ruff) for automated code linting and fixing, also using [pre-commit](https://pre-commit.com/).
 
 1) Install all dependencies as shown above.
+
 2) (Optional) Install pre-commit hooks:
 
    ```bash

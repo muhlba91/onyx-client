@@ -1,0 +1,10 @@
+# Markdown rules (`pre-commit`, rumdl).
+[global]
+exclude = ["CHANGELOG.md"]
+disable = [
+  "MD013", # prose and tables are not wrapped
+  "MD057", # relative link targets are not checked
+]
+
+[MD033]
+allowed-elements = ["a", "br", "img"] # README badges and the support button
