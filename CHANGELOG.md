@@ -1,6 +1,43 @@
 # Changelog
 
 
+## [12.0.2](https://github.com/muhlba91/onyx-client/compare/v12.0.1...v12.0.2) (2026-12-05)
+
+
+### Bug Fixes
+
+* fix mutmut config ([b709560](https://github.com/muhlba91/onyx-client/commit/b7095603454274b452580d0cff399bb2146df76d))
+
+
+### Miscellaneous Chores
+
+* **ci:** add actionlint job ([b956b3c](https://github.com/muhlba91/onyx-client/commit/b956b3c462b308001e42e068256a806d2a3375f7))
+* **deps:** update actions/dependency-review-action action to v5.0.1 ([5bce7e1](https://github.com/muhlba91/onyx-client/commit/5bce7e1854736c8a8062aad99daab5db2eecf884))
+* **deps:** update dependency all-contributors-cli to v7.0.4 ([891b9d0](https://github.com/muhlba91/onyx-client/commit/891b9d082b40ebfc1a47e7fb12bb3afb58480bdf))
+* **deps:** update dependency coverage to v7.17.4 ([8654e00](https://github.com/muhlba91/onyx-client/commit/8654e00c9495be6ac636effcf74b06654526a77d))
+* **deps:** update dependency coverage to v7.17.5 ([5c57a31](https://github.com/muhlba91/onyx-client/commit/5c57a31cf5678cefe51228097b94fbfd569ddccf))
+* **deps:** update dependency coverage to v7.18.0 ([0916f6c](https://github.com/muhlba91/onyx-client/commit/0916f6c91ad9da93d7c4df0bade80112e51ee096))
+* **deps:** update dependency mutmut to v3.10.0 ([d51b4b2](https://github.com/muhlba91/onyx-client/commit/d51b4b29a5d9030de179b7a2e1eb10cefcc7e485))
+* **deps:** update dependency mutmut to v3.9.0 ([c8e35a1](https://github.com/muhlba91/onyx-client/commit/c8e35a1de99a16f02bb2381c4ffee48e86155af7))
+* **deps:** update dependency ruff to v0.17.6 ([c80141e](https://github.com/muhlba91/onyx-client/commit/c80141e53c1013e65addf37ff9e7cf66fecd1153))
+* **deps:** update dependency rumdl to v0.3.11 ([39a25b8](https://github.com/muhlba91/onyx-client/commit/39a25b8588698747bfe7f5e0b26976384a817093))
+* **deps:** update github/codeql-action action to v4.39.4 ([cdbea3f](https://github.com/muhlba91/onyx-client/commit/cdbea3f1974359215203ca13c6a2400f964681b9))
+* **deps:** update github/codeql-action action to v4.39.5 ([e72f728](https://github.com/muhlba91/onyx-client/commit/e72f7285defca55e3e108458e04d182ac884568d))
+* **deps:** update jdx/mise-action action to v5.2.10 ([bcd98f7](https://github.com/muhlba91/onyx-client/commit/bcd98f7b4c10e6e1efe4e61beb7567e7ebbd95ec))
+* **deps:** update jdx/mise-action action to v5.3.0 ([b709e83](https://github.com/muhlba91/onyx-client/commit/b709e833eeb0c214d77fb16e329e51e7db595cb7))
+* **deps:** update jdx/mise-action action to v5.4.0 ([98d356f](https://github.com/muhlba91/onyx-client/commit/98d356fbcc1fb0a2c8a61d34da596f12f310cf19))
+* **deps:** update jdx/mise-action action to v5.5.0 ([9604968](https://github.com/muhlba91/onyx-client/commit/96049680c29a4162e0cae48f62bdeb59c8eaac3b))
+* **deps:** update node.js to v26.14.0 ([3747866](https://github.com/muhlba91/onyx-client/commit/3747866f2b194b36114b4aa0f256cff53700594b))
+* **deps:** update ossf/scorecard-action action to v2.6.0 ([88a6a15](https://github.com/muhlba91/onyx-client/commit/88a6a1599b085f6fd44857a14acacdceb32797fc))
+* **deps:** update pre-commit hook astral-sh/ruff-pre-commit to v0.17.6 ([1e35efc](https://github.com/muhlba91/onyx-client/commit/1e35efc09a48aece050349d9a7ded7b7e4e38bf2))
+* **deps:** update pre-commit hook gitleaks/gitleaks to v8.30.1 ([b74d8a8](https://github.com/muhlba91/onyx-client/commit/b74d8a83111e49bf4cce123e06b1be62acddc60b))
+* **deps:** update step-security/harden-runner action to v2.23.0 ([10595a2](https://github.com/muhlba91/onyx-client/commit/10595a2768cde85a84b004d88ff34db16cc7d81c))
+* **deps:** update step-security/harden-runner action to v2.24.0 ([54e1a80](https://github.com/muhlba91/onyx-client/commit/54e1a8002b9cf8612599d5ad62c88a3b71054bc8))
+* remove all-contributors npm setup ([74069ef](https://github.com/muhlba91/onyx-client/commit/74069ef0b52c6f9f3330294f3ba66a40ec58ce88))
+* remove node from mise ([14a7cbf](https://github.com/muhlba91/onyx-client/commit/14a7cbf3b51819ed005e200b9454029780407701))
+* replace markdownlint with rumdl ([cd5e458](https://github.com/muhlba91/onyx-client/commit/cd5e4589792b10be6450774ac34f8be553e29e74))
+* update pre-commit config ([28873fc](https://github.com/muhlba91/onyx-client/commit/28873fc404fb2f9c7ed9a7985e21d53d4fe259d5))
+
 ## [12.0.1](https://github.com/muhlba91/onyx-client/compare/v12.0.0...v12.0.1) (2026-11-17)
 
 
