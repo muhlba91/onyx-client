@@ -1,6 +1,13 @@
 # Changelog
 
 
+## [12.0.3](https://github.com/muhlba91/onyx-client/compare/v12.0.2...v12.0.3) (2026-12-12)
+
+
+### Miscellaneous Chores
+
+* **deps:** update dependency rumdl to v0.4.2 ([b147043](https://github.com/muhlba91/onyx-client/commit/b1470438297b2dfe7116286f3c525f6946f2edd7))
+
 ## [12.0.2](https://github.com/muhlba91/onyx-client/compare/v12.0.1...v12.0.2) (2026-12-11)
 
 
