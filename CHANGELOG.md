@@ -1,6 +1,21 @@
 # Changelog
 
 
+## [12.0.3](https://github.com/muhlba91/onyx-client/compare/v12.0.2...v12.0.3) (2026-12-19)
+
+
+### Miscellaneous Chores
+
+* **deps:** update dependency ruff to v0.17.8 ([279071c](https://github.com/muhlba91/onyx-client/commit/279071cb227fb4aff512fa4d7d1d26cf8bc9d78d))
+* **deps:** update dependency rumdl to v0.4.2 ([b147043](https://github.com/muhlba91/onyx-client/commit/b1470438297b2dfe7116286f3c525f6946f2edd7))
+* **deps:** update github/codeql-action action to v4.39.7 ([b84e8da](https://github.com/muhlba91/onyx-client/commit/b84e8dacdebde0e75d493603abf1f9cd7b9ad4cc))
+* **deps:** update googleapis/release-please-action digest to 27f1e90 ([22c69d2](https://github.com/muhlba91/onyx-client/commit/22c69d24b14fb229d4b66b89aff5d1f8602f0fd6))
+* **deps:** update googleapis/release-please-action digest to 551209b ([499e739](https://github.com/muhlba91/onyx-client/commit/499e7398ecd21b589142347c0213bab179531b30))
+* **deps:** update jdx/mise-action action to v5.6.1 ([e469264](https://github.com/muhlba91/onyx-client/commit/e4692644557033f502a5566222691a836a853ec2))
+* **deps:** update jdx/mise-action action to v5.6.2 ([64664a3](https://github.com/muhlba91/onyx-client/commit/64664a3bb48522267592d5defabef0ff3d981acb))
+* **deps:** update pre-commit hook astral-sh/ruff-pre-commit to v0.17.8 ([a0a7871](https://github.com/muhlba91/onyx-client/commit/a0a78718c40553dff40858613a28aab759992665))
+* **deps:** update step-security/harden-runner action to v2.24.1 ([e6d3c5e](https://github.com/muhlba91/onyx-client/commit/e6d3c5e84b99fb33c1294ff9d9fcbef2af9ff650))
+
 ## [12.0.2](https://github.com/muhlba91/onyx-client/compare/v12.0.1...v12.0.2) (2026-12-11)
 
 
