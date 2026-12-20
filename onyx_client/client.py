@@ -6,7 +6,6 @@ import logging
 import time
 from collections.abc import AsyncGenerator
 from contextlib import aclosing
-from urllib.parse import quote
 
 import aiohttp
 
@@ -20,7 +19,7 @@ from .device.device import Device
 from .enum.verify_result import VerifyResult
 from .exception.invalid_stream_data import InvalidStreamDataException
 from .group.group import Group
-from .helpers.url import UrlHelper
+from .helpers.url import UrlHelper, encode_path_segment
 from .stream.events import Event, Pulse, Resynced, Snapshot
 from .stream.sse import parse
 from .stream.state import State
@@ -28,7 +27,9 @@ from .utils.const import (
     API_VERSION,
     CLOCK_TIMEOUT,
     DEPRECATED_API_VERSION,
+    REQUEST_CONNECT_TIMEOUT,
     STREAM_MAX_BACKOFF,
+    UPDATE_CHECK_TIMEOUT,
 )
 from .utils.mapper import init_device, init_group
 from .utils.sanitize import describe_exception, protect
@@ -57,10 +58,11 @@ class OnyxClient:
         self._close_session = False
         self._resync_requested = False
         self._closed = False
+        self._wakeup = asyncio.Event()
         if config.api_version == DEPRECATED_API_VERSION:
             # pragma: no mutate start
             _LOGGER.warning(
-                "ONYX API %s is deprecated and will be removed in onyx-client 13.0.0, use %s.",
+                "ONYX API %s is deprecated and will be removed in onyx-client 13.0.0, use %s",
                 DEPRECATED_API_VERSION,
                 API_VERSION,
             )
@@ -77,6 +79,7 @@ class OnyxClient:
     async def close(self):
         """Stop the stream and close the client session if the client created it."""
         self._closed = True
+        self._wakeup.set()
         self.url_helper.close_stream()
         if (
             self._close_session
@@ -90,20 +93,19 @@ class OnyxClient:
         # pragma: no mutate start
         data = await self.url_helper.perform_get_request("/versions", with_api=False)
         # pragma: no mutate end
-        if data is None:
+        if not isinstance(data, dict):
             # pragma: no mutate start
             _LOGGER.error(
-                "Could not call ONYX API for device %s: /versions.",
+                "could not call ONYX API for device %s: /versions",
                 self.config.identifier,
             )
             # pragma: no mutate end
             return None
 
-        return SupportedVersions(data.get("versions", []))
+        return SupportedVersions(data.get("versions") or [])
 
     async def verify(self) -> VerifyResult:
-        """Check if the ONYX.CENTER supports the configured API version
-        and the connection parameters are working."""
+        """Check if the ONYX.CENTER supports the configured API version and credentials."""
         try:
             versions = await self.supported_versions()
             if versions is None:
@@ -111,7 +113,14 @@ class OnyxClient:
             if not versions.supports(self.config.api_version):
                 return VerifyResult.VERSION_UNSUPPORTED
             status = await self.url_helper.perform_status_request("GET", "/clock")
-        except (aiohttp.ClientError, TimeoutError):
+        except (
+            aiohttp.ClientError,
+            TimeoutError,
+            ValueError,
+            TypeError,
+            AttributeError,
+            RecursionError,
+        ):
             return VerifyResult.UNREACHABLE
         if status in (401, 403):
             return VerifyResult.UNAUTHORIZED
@@ -123,16 +132,16 @@ class OnyxClient:
         if data is None:
             # pragma: no mutate start
             _LOGGER.error(
-                "Could not call ONYX API for device %s: /clock.",
+                "could not call ONYX API for device %s: /clock",
                 self.config.identifier,
             )
             # pragma: no mutate end
             return None
 
         return DateInformation(
-            float(data.get("time", "0")),
+            float(data.get("time") or 0),
             data.get("zone"),
-            int(data.get("zone_offset", "0")),
+            int(data.get("zone_offset") or 0),
         )
 
     async def devices(self) -> list | None:
@@ -144,7 +153,7 @@ class OnyxClient:
         if data is None:
             # pragma: no mutate start
             _LOGGER.error(
-                "Could not call ONYX API for device %s: /devices.",
+                "could not call ONYX API for device %s: /devices",
                 self.config.identifier,
             )
             # pragma: no mutate end
@@ -156,11 +165,13 @@ class OnyxClient:
         """Get the device properties for a provided ID.
 
         identifier: the identifier of the device to query"""
-        data = await self.url_helper.perform_get_request(f"/devices/{identifier}")
+        data = await self.url_helper.perform_get_request(
+            f"/devices/{encode_path_segment(identifier)}"
+        )
         if data is None:
             # pragma: no mutate start
             _LOGGER.error(
-                "Could not call ONYX API for device %s: /devices/%s.",
+                "could not call ONYX API for device %s: /devices/%s",
                 self.config.identifier,
                 identifier,
             )
@@ -175,12 +186,12 @@ class OnyxClient:
         identifier: the device identifier
         command: the command object to send to the device"""
         data = await self.url_helper.perform_post_request(
-            f"/devices/{identifier}/command", command.data()
+            f"/devices/{encode_path_segment(identifier)}/command", command.data()
         )
         # pragma: no mutate start
         if data is None:
             _LOGGER.error(
-                "Could not call ONYX API for device %s: /devices/%s/command.",
+                "could not call ONYX API for device %s: /devices/%s/command",
                 self.config.identifier,
                 identifier,
             )
@@ -192,12 +203,12 @@ class OnyxClient:
 
         identifier: the device identifier to cancel the command for"""
         data = await self.url_helper.perform_delete_request(
-            f"/devices/{identifier}/command"
+            f"/devices/{encode_path_segment(identifier)}/command"
         )
         # pragma: no mutate start
         if data is None:
             _LOGGER.error(
-                "Could not call ONYX API for device %s: /devices/%s/command.",
+                "could not call ONYX API for device %s: /devices/%s/command",
                 self.config.identifier,
                 identifier,
             )
@@ -210,7 +221,7 @@ class OnyxClient:
         if data is None:
             # pragma: no mutate start
             _LOGGER.error(
-                "Could not call ONYX API for device %s: /groups.",
+                "could not call ONYX API for device %s: /groups",
                 self.config.identifier,
             )
             # pragma: no mutate end
@@ -222,11 +233,13 @@ class OnyxClient:
         """Get the group properties for a provided ID.
 
         identifier: the group identifier to query"""
-        data = await self.url_helper.perform_get_request(f"/groups/{identifier}")
+        data = await self.url_helper.perform_get_request(
+            f"/groups/{encode_path_segment(identifier)}"
+        )
         if data is None:
             # pragma: no mutate start
             _LOGGER.error(
-                "Could not call ONYX API for device %s: /groups/%s.",
+                "could not call ONYX API for device %s: /groups/%s",
                 self.config.identifier,
                 identifier,
             )
@@ -241,12 +254,12 @@ class OnyxClient:
         identifier: the group identifier
         command: the command object to send to the group"""
         data = await self.url_helper.perform_post_request(
-            f"/groups/{identifier}/command", command.data()
+            f"/groups/{encode_path_segment(identifier)}/command", command.data()
         )
         if data is None:
             # pragma: no mutate start
             _LOGGER.error(
-                "Could not call ONYX API for device %s: /groups/%s/command.",
+                "could not call ONYX API for device %s: /groups/%s/command",
                 self.config.identifier,
                 identifier,
             )
@@ -256,12 +269,12 @@ class OnyxClient:
         # pragma: no mutate start
         unsuccessful = [
             key
-            for (key, value) in data.get("results", {}).items()
+            for (key, value) in (data.get("results") or {}).items()
             if value.get("status_code", 501) != 200
         ]
         if len(unsuccessful) > 0:
             _LOGGER.error(
-                "Could not execute command for all devices in group %s: %s",
+                "could not execute command for all devices in group %s: %s",
                 identifier,
                 unsuccessful,
             )
@@ -273,12 +286,12 @@ class OnyxClient:
 
         identifier: the group identifier to cancel the command for"""
         data = await self.url_helper.perform_delete_request(
-            f"/groups/{identifier}/command"
+            f"/groups/{encode_path_segment(identifier)}/command"
         )
         # pragma: no mutate start
         if data is None:
             _LOGGER.error(
-                "Could not call ONYX API for device %s: /groups/%s/command.",
+                "could not call ONYX API for device %s: /groups/%s/command",
                 self.config.identifier,
                 identifier,
             )
@@ -291,7 +304,7 @@ class OnyxClient:
         if data is None:
             # pragma: no mutate start
             _LOGGER.error(
-                "Could not call ONYX API for device %s: /automations.",
+                "could not call ONYX API for device %s: /automations",
                 self.config.identifier,
             )
             # pragma: no mutate end
@@ -320,12 +333,12 @@ class OnyxClient:
 
         identifier: the automation identifier
         action: enable or disable"""
-        path = f"/automations/{quote(identifier, safe='')}/{action}"
+        path = f"/automations/{encode_path_segment(identifier)}/{action}"
         data = await self.url_helper.perform_post_request(path)
         if data is None:
             # pragma: no mutate start
             _LOGGER.error(
-                "Could not call ONYX API for device %s: %s.",
+                "could not call ONYX API for device %s: %s",
                 self.config.identifier,
                 path,
             )
@@ -340,7 +353,7 @@ class OnyxClient:
         if data is None:
             # pragma: no mutate start
             _LOGGER.error(
-                "Could not call ONYX API for device %s: /update.",
+                "could not call ONYX API for device %s: /update",
                 self.config.identifier,
             )
             # pragma: no mutate end
@@ -352,7 +365,12 @@ class OnyxClient:
         """Check for a new software version and return the status (API v6).
 
         Blocks until the check is complete; fails if the ONYX.CENTER is offline."""
-        return await self._post_update("/update/check")
+        return await self._post_update(
+            "/update/check",
+            timeout=aiohttp.ClientTimeout(
+                total=UPDATE_CHECK_TIMEOUT, sock_connect=REQUEST_CONNECT_TIMEOUT
+            ),
+        )
 
     async def install_update(self) -> UpdateStatus | None:
         """Install the available software update (API v6).
@@ -360,15 +378,18 @@ class OnyxClient:
         The ONYX.CENTER restarts, which closes the stream until it is back."""
         return await self._post_update("/update/install")
 
-    async def _post_update(self, path: str) -> UpdateStatus | None:
+    async def _post_update(
+        self, path: str, timeout: aiohttp.ClientTimeout | None = None
+    ) -> UpdateStatus | None:
         """Perform an update request.
 
-        path: the URL path"""
-        data = await self.url_helper.perform_post_request(path)
+        path: the URL path
+        timeout: the request timeout override"""
+        data = await self.url_helper.perform_post_request(path, timeout=timeout)
         if data is None:
             # pragma: no mutate start
             _LOGGER.error(
-                "Could not call ONYX API for device %s: %s.",
+                "could not call ONYX API for device %s: %s",
                 self.config.identifier,
                 path,
             )
@@ -392,7 +413,7 @@ class OnyxClient:
         Use it to evaluate animations, e.g. NumericValue.effective_value."""
         return time.time() + self.clock_offset
 
-    async def stream(self) -> AsyncGenerator[Event, None]:
+    async def stream(self) -> AsyncGenerator[Event]:
         """Stream the state of the ONYX.CENTER as events.
 
         Every (re)connect yields a Snapshot with the complete state. After a
@@ -406,8 +427,9 @@ class OnyxClient:
         aiohttp.ClientResponseError without the request headers, so it never
         carries the access token. Before every connect the clock offset is
         refreshed (for at most CLOCK_TIMEOUT seconds; the previous offset is
-        kept on failure). Resynced.reason never contains credentials. Runs until the caller stops iterating or
-        ::close was called (effective at the next message or reconnect); close
+        kept on failure). Resynced.reason never contains credentials. Runs
+        until the caller stops iterating or ::close was called (effective
+        immediately during backoff or at the next message or reconnect); close
         the generator (e.g. contextlib.aclosing) to release the connection
         immediately."""
         state = State()
@@ -415,8 +437,11 @@ class OnyxClient:
         reason = None
         while not self._closed:
             self._resync_requested = False
+            self._wakeup.clear()
             try:
                 await self._update_clock_offset()
+                if self._closed:
+                    return
                 async with aclosing(self._connect(state, reason)) as events:
                     async for event in events:
                         if isinstance(event, Snapshot):
@@ -442,22 +467,33 @@ class OnyxClient:
             attempt += 1
             # pragma: no mutate start
             _LOGGER.warning(
-                "ONYX event stream of %s ended (%s), reconnecting in %ds.",
+                "ONYX event stream of %s ended (%s), reconnecting in %ds",
                 self.config.identifier,
                 reason,
                 delay,
             )
             # pragma: no mutate end
-            await asyncio.sleep(delay)
+            await self._wait_backoff(delay)
+            if self._resync_requested:
+                reason = "resync requested"
 
     def resync(self):
         """Reconnect a running ::stream; its new snapshot replaces the state."""
         self._resync_requested = True
+        self._wakeup.set()
         self.url_helper.close_stream()
 
-    async def _connect(
-        self, state: State, reason: str | None
-    ) -> AsyncGenerator[Event, None]:
+    async def _wait_backoff(self, delay: float) -> None:
+        """Wait for the reconnect backoff unless woken by ::resync or ::close.
+
+        delay: the backoff duration in seconds"""
+        try:
+            async with asyncio.timeout(delay):
+                await self._wakeup.wait()
+        except TimeoutError:
+            pass
+
+    async def _connect(self, state: State, reason: str | None) -> AsyncGenerator[Event]:
         """Connect to the event stream and yield its events.
 
         Raises InvalidStreamDataException if the data cannot be processed.
@@ -487,9 +523,11 @@ class OnyxClient:
                         items = [Pulse(float(data))]
                     else:
                         continue
-                except (ValueError, TypeError, AttributeError) as ex:
+                except (ValueError, TypeError, AttributeError, RecursionError) as ex:
                     raise InvalidStreamDataException(repr(ex)[:200]) from ex
                 for item in items:
+                    if self._resync_requested or self._closed:
+                        return
                     yield item
 
     async def _update_clock_offset(self):
@@ -497,8 +535,7 @@ class OnyxClient:
 
         The clock is best-effort and never blocks or aborts a connect: it is
         given CLOCK_TIMEOUT seconds only; when it does not answer, is not
-        reachable or sends invalid data, the previous offset is kept. Only
-        rejected credentials (HTTP 401/403) are raised."""
+        reachable or sends invalid data, the previous offset is kept."""
         before = time.time()
         try:
             async with asyncio.timeout(CLOCK_TIMEOUT):
@@ -506,27 +543,25 @@ class OnyxClient:
         except TimeoutError as ex:
             # pragma: no mutate start
             _LOGGER.warning(
-                "ONYX clock of %s timed out (%s), keeping the offset.",
+                "ONYX clock of %s timed out (%s), keeping the offset",
                 self.config.identifier,
                 describe_exception(ex),
             )
             # pragma: no mutate end
             return
         except aiohttp.ClientError as ex:
-            if isinstance(ex, aiohttp.ClientResponseError) and ex.status in (401, 403):
-                raise
             # pragma: no mutate start
             _LOGGER.warning(
-                "ONYX clock of %s failed (%s), keeping the offset.",
+                "ONYX clock of %s failed (%s), keeping the offset",
                 self.config.identifier,
                 describe_exception(ex),
             )
             # pragma: no mutate end
             return
-        except (ValueError, TypeError, AttributeError) as ex:
+        except (ValueError, TypeError, AttributeError, RecursionError) as ex:
             # pragma: no mutate start
             _LOGGER.warning(
-                "ONYX clock of %s sent invalid data (%s), keeping the offset.",
+                "ONYX clock of %s sent invalid data (%s), keeping the offset",
                 self.config.identifier,
                 describe_exception(ex),
             )
@@ -537,16 +572,17 @@ class OnyxClient:
 
 
 def create(
-    config: Configuration = None,
+    config: Configuration | None = None,
     fingerprint: str | None = None,
     access_token: str | None = None,
     local_address: str | None = None,
-    client_session: aiohttp.ClientSession = None,
+    client_session: aiohttp.ClientSession | None = None,
     api_version: str = API_VERSION,
 ) -> OnyxClient:
     """Create the client.
 
-    Either config or fingerprint and access_token must be provided.
+    Either config or access_token (and fingerprint for cloud access) must be
+    provided.
 
     config: the access configuration of the client (optional)
     fingerprint: the ONYX.CENTER fingerprint (optional)

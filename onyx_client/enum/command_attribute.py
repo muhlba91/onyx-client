@@ -23,5 +23,5 @@ class CommandAttribute(Enum):
         lower: the lower case attribute identifier"""
         try:
             return CommandAttribute[lower.upper()]
-        except (KeyError, AttributeError):
+        except KeyError, AttributeError:
             return None

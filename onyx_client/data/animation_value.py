@@ -70,10 +70,10 @@ class AnimationValue:
         return value
 
     def __eq__(self, other):
-        if isinstance(self, other.__class__):
-            return (
-                self.start == other.start
-                and self.current_value == other.current_value
-                and self.keyframes == other.keyframes
-            )
-        return False
+        if type(self) is not type(other):
+            return NotImplemented
+        return (
+            self.start == other.start
+            and self.current_value == other.current_value
+            and self.keyframes == other.keyframes
+        )

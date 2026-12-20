@@ -25,7 +25,12 @@ from onyx_client.stream.events import (
     Resynced,
     Snapshot,
 )
-from onyx_client.utils.const import API_URL, API_VERSION
+from onyx_client.utils.const import (
+    API_URL,
+    API_VERSION,
+    REQUEST_CONNECT_TIMEOUT,
+    UPDATE_CHECK_TIMEOUT,
+)
 
 URL = f"{API_URL}/box/finger/api/{API_VERSION}"
 URL_EVENTS = YarlURL(f"{URL}/events")
@@ -36,7 +41,7 @@ def sse(event: str, data) -> str:
     return f"event: {event}\ndata: {json.dumps(data)}\n\n"
 
 
-class StopStream(Exception):
+class StopStreamException(Exception):
     """Raised by the mocked backoff to end an endless stream."""
 
 
@@ -97,19 +102,21 @@ class TestOnyxClient:
         yield sess
         await sess.close()
 
-    @pytest_asyncio.fixture
+    @pytest.fixture
     def mock_response(self):
         with aioresponses() as mocked:
             yield mocked
 
-    @pytest_asyncio.fixture
+    @pytest.fixture
     def client(self, session) -> OnyxClient:
         yield OnyxClient(Configuration("finger", "token"), session)
 
-    @pytest_asyncio.fixture
+    @pytest.fixture
     def mock_sleep(self):
-        with patch("onyx_client.client.asyncio.sleep", new_callable=AsyncMock) as sleep:
-            yield sleep
+        with patch.object(
+            OnyxClient, "_wait_backoff", new_callable=AsyncMock
+        ) as wait_backoff:
+            yield wait_backoff
 
     def test_init(self, session, caplog):
         client = OnyxClient(Configuration("finger", "token"), session)
@@ -716,7 +723,6 @@ class TestOnyxClient:
         "hang", [False, True], ids=["request-timeout", "clock-stall"]
     )
     async def test_stream_clock_timeout(self, mock_response, client, hang, caplog):
-        """A clock that does not answer must not delay or break the stream."""
         client.clock_offset = 1.5
         if hang:
 
@@ -756,7 +762,6 @@ class TestOnyxClient:
     async def test_stream_clock_invalid_data(
         self, mock_response, client, kwargs, caplog
     ):
-        """A clock sending invalid data keeps the offset and connects."""
         client.clock_offset = 1.5
         mock_response.get(f"{URL}/clock", status=200, **kwargs)
         mock_response.get(f"{URL}/events", status=200, body=sse("snapshot", {}))
@@ -806,19 +811,6 @@ class TestOnyxClient:
         assert "ClientResponseError status=500" in caplog.text
 
     @pytest.mark.asyncio
-    @pytest.mark.parametrize("status", [401, 403])
-    async def test_stream_clock_rejected_credentials_raise(
-        self, mock_response, client, status
-    ):
-        mock_response.get(
-            f"{URL}/clock",
-            exception=aiohttp.ClientResponseError(None, (), status=status),
-        )
-        with pytest.raises(aiohttp.ClientResponseError) as info:
-            await anext(client.stream())
-        assert info.value.status == status
-
-    @pytest.mark.asyncio
     async def test_stream_cancel_during_clock(self, client, caplog):
         started = asyncio.Event()
 
@@ -838,8 +830,8 @@ class TestOnyxClient:
     async def test_stream_backoff(self, mock_response, client, mock_sleep):
         mock_response.get(f"{URL}/clock", status=200, payload={"time": 0}, repeat=True)
         mock_response.get(f"{URL}/events", status=500, repeat=True)
-        mock_sleep.side_effect = [None] * 7 + [StopStream()]
-        with pytest.raises(StopStream):
+        mock_sleep.side_effect = [None] * 7 + [StopStreamException()]
+        with pytest.raises(StopStreamException):
             async for _ in client.stream():
                 pass
         assert [call.args[0] for call in mock_sleep.await_args_list] == [
@@ -873,8 +865,8 @@ class TestOnyxClient:
         mock_response.get(f"{URL}/events", status=500)
         mock_response.get(f"{URL}/events", status=200, body=sse("snapshot", {}))
         mock_response.get(f"{URL}/events", status=500, repeat=True)
-        mock_sleep.side_effect = [None, None, StopStream()]
-        with pytest.raises(StopStream):
+        mock_sleep.side_effect = [None, None, StopStreamException()]
+        with pytest.raises(StopStreamException):
             async for _ in client.stream():
                 pass
         assert [call.args[0] for call in mock_sleep.await_args_list] == [1, 1, 2]
@@ -1055,3 +1047,224 @@ class TestOnyxClient:
         with patch.object(client.url_helper, "close_stream") as close_stream:
             await client.close()
         close_stream.assert_called_once()
+
+    @pytest.mark.asyncio
+    async def test_verify_invalid_versions_json_is_unreachable(
+        self, mock_response, client
+    ):
+        mock_response.get(
+            f"{API_URL}/box/finger/api/versions",
+            status=200,
+            body="not json",
+            content_type="application/json",
+        )
+        assert await client.verify() == VerifyResult.UNREACHABLE
+
+    @pytest.mark.asyncio
+    async def test_supported_versions_null_and_non_dict(self, mock_response, client):
+        mock_response.get(
+            f"{API_URL}/box/finger/api/versions",
+            status=200,
+            payload={"versions": None},
+        )
+        versions = await client.supported_versions()
+        assert versions is not None
+        assert versions.versions == []
+
+        mock_response.get(
+            f"{API_URL}/box/finger/api/versions",
+            status=200,
+            payload=["not-a-dict"],
+        )
+        assert await client.supported_versions() is None
+
+    @pytest.mark.asyncio
+    async def test_date_information_null_values(self, mock_response, client):
+        mock_response.get(
+            f"{URL}/clock",
+            status=200,
+            payload={"time": None, "zone": None, "zone_offset": None},
+        )
+        info = await client.date_information()
+        assert info is not None
+        assert info.time == 0.0
+        assert info.timezone_offset == 0
+
+    @pytest.mark.asyncio
+    async def test_send_group_command_null_results(self, mock_response, client):
+        mock_response.post(
+            f"{URL}/groups/group/command",
+            status=200,
+            payload={"results": None},
+        )
+        assert await client.send_group_command(
+            "group", DeviceCommand(action=Action.STOP)
+        )
+
+    @pytest.mark.asyncio
+    async def test_device_and_group_identifiers_encoded(self, mock_response, client):
+        raw_id = "../x#y"
+        encoded = "..%2Fx%23y"
+        mock_response.get(f"{URL}/devices/{encoded}", status=200, payload=DEVICE)
+        mock_response.post(f"{URL}/devices/{encoded}/command", status=200, payload={})
+        mock_response.delete(f"{URL}/devices/{encoded}/command", status=200, payload={})
+        mock_response.get(f"{URL}/groups/{encoded}", status=200, payload={})
+        mock_response.post(
+            f"{URL}/groups/{encoded}/command", status=200, payload={"results": {}}
+        )
+        mock_response.delete(f"{URL}/groups/{encoded}/command", status=200, payload={})
+        cmd = DeviceCommand(action=Action.STOP)
+        assert await client.device(raw_id) is not None
+        assert await client.send_command(raw_id, cmd)
+        assert await client.cancel_command(raw_id)
+        assert await client.group(raw_id) is not None
+        assert await client.send_group_command(raw_id, cmd)
+        assert await client.cancel_group_command(raw_id)
+
+    @pytest.mark.asyncio
+    async def test_check_for_update_timeout(self, mock_response, client):
+        with patch.object(
+            client.url_helper,
+            "perform_post_request",
+            wraps=client.url_helper.perform_post_request,
+        ) as mock_post:
+            mock_response.post(
+                f"{URL}/update/check",
+                status=200,
+                payload={"current": "2.13.0"},
+            )
+            await client.check_for_update()
+            assert mock_post.call_args.kwargs["timeout"] == aiohttp.ClientTimeout(
+                total=UPDATE_CHECK_TIMEOUT, sock_connect=REQUEST_CONNECT_TIMEOUT
+            )
+
+    @pytest.mark.asyncio
+    async def test_wait_backoff_times_out(self, client):
+        await client._wait_backoff(0.01)
+
+    @pytest.mark.asyncio
+    async def test_resync_interrupts_backoff(self, mock_response, client):
+        mock_response.get(f"{URL}/clock", status=401, repeat=True)
+        mock_response.get(f"{URL}/events", status=200, body=sse("snapshot", {}))
+        mock_response.get(f"{URL}/events", status=200, body=sse("snapshot", {}))
+
+        stream = client.stream()
+        assert isinstance(await anext(stream), Snapshot)
+
+        async def trigger_resync():
+            await asyncio.sleep(0.02)
+            client.resync()
+
+        task = asyncio.create_task(trigger_resync())
+        event = await asyncio.wait_for(anext(stream), 0.5)
+        await task
+        await stream.aclose()
+        assert isinstance(event, Resynced)
+        assert event.reason == "resync requested"
+
+    @pytest.mark.asyncio
+    async def test_close_interrupts_backoff(self, mock_response, client):
+        mock_response.get(f"{URL}/clock", status=401, repeat=True)
+        mock_response.get(f"{URL}/events", status=500)
+
+        async def trigger_close():
+            await asyncio.sleep(0.02)
+            await client.close()
+
+        task = asyncio.create_task(trigger_close())
+        events = await asyncio.wait_for(
+            self._collect_stream(client),
+            0.5,
+        )
+        await task
+        assert events == []
+
+    @pytest.mark.asyncio
+    async def test_close_during_clock_skips_connect(self, mock_response, client):
+        async def close_during_clock(*args, **kwargs):
+            await client.close()
+
+        mock_response.get(f"{URL}/clock", status=401, callback=close_during_clock)
+        assert await self._collect_stream(client) == []
+        assert ("GET", URL_EVENTS) not in mock_response.requests
+
+    @pytest.mark.asyncio
+    async def test_verify_recursion_error_is_unreachable(self, mock_response, client):
+        mock_response.get(
+            f"{API_URL}/box/finger/api/versions",
+            exception=RecursionError("deep"),
+        )
+        assert await client.verify() == VerifyResult.UNREACHABLE
+
+    @pytest.mark.asyncio
+    async def test_stream_clock_recursion_error_keeps_offset(
+        self, mock_response, client, caplog
+    ):
+        client.clock_offset = 1.5
+        mock_response.get(f"{URL}/clock", exception=RecursionError("deep"))
+        mock_response.get(f"{URL}/events", status=200, body=sse("snapshot", {}))
+        stream = client.stream()
+        event = await anext(stream)
+        await stream.aclose()
+        assert isinstance(event, Snapshot)
+        assert client.clock_offset == 1.5
+        assert "sent invalid data" in caplog.text
+
+    @pytest.mark.asyncio
+    async def test_close_stops_mid_event_batch(self, mock_response, client, mock_sleep):
+        mock_response.get(f"{URL}/clock", status=401, repeat=True)
+        mock_response.get(
+            f"{URL}/events",
+            status=200,
+            body=sse("snapshot", {"devices": {"d1": DEVICE}})
+            + sse(
+                "patch",
+                {"devices": {"d1": {"name": "Renamed"}, "d2": DEVICE}},
+            ),
+        )
+        events = []
+        async for event in client.stream():
+            events.append(event)
+            if len(events) == 2:
+                await client.close()
+        assert len(events) == 2
+
+    @pytest.mark.asyncio
+    async def test_stream_reconnects_on_merge_depth_exceeded(
+        self, mock_response, client, mock_sleep
+    ):
+        nested: dict = {"leaf": 1}
+        for _ in range(70):
+            nested = {"a": nested}
+        mock_response.get(f"{URL}/clock", status=401, repeat=True)
+        mock_response.get(f"{URL}/events", status=200, body=sse("snapshot", {}))
+        mock_response.get(f"{URL}/events", status=200, body=sse("snapshot", nested))
+        mock_response.get(f"{URL}/events", status=200, body=sse("snapshot", {}))
+        stream = client.stream()
+        events = [await anext(stream) for _ in range(3)]
+        await stream.aclose()
+        assert isinstance(events[1], Resynced)
+        assert "MERGE_PATCH_DEPTH_EXCEEDED" in events[1].reason
+        assert [call.args[0] for call in mock_sleep.await_args_list] == [1, 2]
+
+    @pytest.mark.asyncio
+    async def test_stream_reconnects_on_recursion_error(
+        self, mock_response, client, mock_sleep
+    ):
+        mock_response.get(f"{URL}/clock", status=401, repeat=True)
+        mock_response.get(f"{URL}/events", status=200, body=sse("snapshot", {}))
+        mock_response.get(f"{URL}/events", status=200, body=sse("snapshot", {}))
+        real_loads = json.loads
+        with patch(
+            "onyx_client.client.json.loads",
+            side_effect=[RecursionError("deep"), real_loads("{}")],
+        ):
+            stream = client.stream()
+            event = await anext(stream)
+            await stream.aclose()
+        assert isinstance(event, Snapshot)
+        mock_sleep.assert_awaited_once_with(1)
+
+    @staticmethod
+    async def _collect_stream(client: OnyxClient) -> list:
+        return [event async for event in client.stream()]

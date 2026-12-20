@@ -286,6 +286,12 @@ class TestInitDevice:
         assert device.name is None
         assert device.actions == []
 
+    def test_unknown_actions_filtered(self):
+        device = init_device(
+            "id", {"type": "rollershutter", "actions": ["open", "future_action"]}
+        )
+        assert device.actions == [Action.OPEN]
+
 
 class TestInitGroup:
     def test_init_group(self, captured):

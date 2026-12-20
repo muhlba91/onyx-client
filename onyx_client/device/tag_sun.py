@@ -16,9 +16,9 @@ class TagSun(Device):
         device_type: DeviceType,
         device_mode: DeviceMode,
         actions: list,
-        sun_brightness: NumericValue = None,
-        sun_brightness_peak: NumericValue = None,
-        sun_brightness_sink: NumericValue = None,
+        sun_brightness: NumericValue | None = None,
+        sun_brightness_peak: NumericValue | None = None,
+        sun_brightness_sink: NumericValue | None = None,
         **kwargs,
     ):
         """Initialize the sun tag.

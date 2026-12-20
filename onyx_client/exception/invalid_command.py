@@ -1,4 +1,4 @@
-"""Invalid Command API exception.."""
+"""Invalid Command API exception."""
 
 
 class InvalidCommandException(Exception):

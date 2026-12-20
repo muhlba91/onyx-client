@@ -40,7 +40,11 @@ def init_device(identifier: str, data: dict) -> Device:
         data.get("name"),
         device_type,
         _device_mode(device_type, properties.get("device_type")),
-        [Action.convert(action) for action in data.get("actions") or []],
+        [
+            converted
+            for action in data.get("actions") or []
+            if (converted := Action.convert(action)) is not None
+        ],
     )
     kwargs = {
         "raw_type": raw_type,

@@ -177,3 +177,8 @@ class TestState:
         with pytest.raises(AttributeError):
             state.replace({"devices": {"d1": "broken"}})
         assert state.data == snapshot()
+
+    def test_diff_treats_missing_and_empty_collections_as_equal(self):
+        state = State()
+        state.replace({"devices": {"d1": DEVICE}, "groups": {}, "automations": []})
+        assert state.apply({"groups": None, "automations": None}) == []

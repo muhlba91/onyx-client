@@ -45,12 +45,12 @@ class Automation:
         )
 
     def __eq__(self, other):
-        if isinstance(self, other.__class__):
-            return (
-                self.identifier == other.identifier
-                and self.name == other.name
-                and self.emoji == other.emoji
-                and self.automation_type == other.automation_type
-                and self.enabled == other.enabled
-            )
-        return False
+        if type(self) is not type(other):
+            return NotImplemented
+        return (
+            self.identifier == other.identifier
+            and self.name == other.name
+            and self.emoji == other.emoji
+            and self.automation_type == other.automation_type
+            and self.enabled == other.enabled
+        )

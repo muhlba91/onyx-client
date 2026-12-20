@@ -16,8 +16,8 @@ class Input(Device):
         device_type: DeviceType,
         device_mode: DeviceMode,
         actions: list,
-        input_type: EnumValue = None,
-        input_active: EnumValue = None,
+        input_type: EnumValue | None = None,
+        input_active: EnumValue | None = None,
         **kwargs,
     ):
         """Initialize the input device.

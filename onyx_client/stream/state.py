@@ -75,9 +75,9 @@ def _diff(old: dict, new: dict) -> list[Event]:
         elif old_devices[key] != value:
             events.append(DeviceChanged(init_device(key, value)))
     events.extend(DeviceRemoved(key) for key in old_devices if key not in new_devices)
-    if old.get("groups") != new.get("groups"):
+    if (old.get("groups") or {}) != (new.get("groups") or {}):
         events.append(GroupsChanged(_groups(new)))
-    if old.get("automations") != new.get("automations"):
+    if (old.get("automations") or []) != (new.get("automations") or []):
         events.append(AutomationsChanged(_automations(new)))
     if old.get("update") != new.get("update"):
         events.append(UpdateChanged(UpdateStatus.create(new.get("update"))))

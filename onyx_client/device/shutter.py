@@ -17,13 +17,13 @@ class Shutter(Device):
         device_type: DeviceType,
         device_mode: DeviceMode,
         actions: list,
-        target_position: NumericValue = None,
-        target_angle: NumericValue = None,
-        actual_angle: NumericValue = None,
-        actual_position: NumericValue = None,
-        system_state: EnumValue = None,
-        temperature: NumericValue = None,
-        humidity: NumericValue = None,
+        target_position: NumericValue | None = None,
+        target_angle: NumericValue | None = None,
+        actual_angle: NumericValue | None = None,
+        actual_position: NumericValue | None = None,
+        system_state: EnumValue | None = None,
+        temperature: NumericValue | None = None,
+        humidity: NumericValue | None = None,
         **kwargs,
     ):
         """Initialize the shutter device.
@@ -35,8 +35,8 @@ class Shutter(Device):
         actions: a list of actions the device supports
         target_position: the target position of the shutter
         target_angle: the target angle of the shutter
-        actual_position: the actual position of the shutter
         actual_angle: the actual angle of the shutter
+        actual_position: the actual position of the shutter
         system_state: the calibration and collision state
         temperature: the temperature (in 1/10 degrees Celsius, pergola unit only)
         humidity: the relative humidity (pergola unit only)
