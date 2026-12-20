@@ -22,7 +22,7 @@ Update Hella devices to the latest firmware to use the current API.
 | Hella API Version | Client Version                           |
 |-------------------|------------------------------------------|
 | v6                | >= 12.0.0                                |
-| v3                | >= 3.1.0 (deprecated, removed in 13.0.0) |
+| v3                | >= 3.1.0 (deprecated, removed in 14.0.0) |
 | v2                | >= 2.5.0 < 3.0.0                         |
 
 The client uses `v6` by default. `api_version="v3"` is still accepted for ONYX.CENTERs that do not support v6; v6-only features (automations, update status, logout, tint, active command) are unavailable then and their calls fail.
@@ -62,7 +62,7 @@ The client logs to the `onyx_client.*` loggers. Log messages and `Resynced.reaso
 
 ### Access Control Helper
 
-The async function `onyx_client.authorizer.exchange_code(code, client_session=None, local_address=None)` exchanges an API code for a verified `Configuration`, or returns `None` if authorization or verification fails. Pass `local_address` as a keyword argument when omitting `client_session`, or pass an existing `aiohttp.ClientSession`.
+The async function `onyx_client.authorizer.exchange_code(code, client_session=None, local_address=None)` exchanges an API code for a verified `Configuration`, or returns `None` if authorization or verification fails. Pass `local_address` and `client_session` as keyword arguments.
 
 ## Usage
 
@@ -152,7 +152,7 @@ async with aclosing(client.stream()) as events:
 | `Pulse`              | the ONYX.CENTER sends its heartbeat (every 30 seconds on current firmware); carries its `time`                                                    |
 | `Resynced`           | the stream reconnected; carries the `reason` (error class, HTTP status and path, never credentials) before the replacing `Snapshot` and differences |
 
-The client applies the patches of the stream to its own copy of the state, so every event carries complete objects. On errors, or if no data arrives for 90 seconds, it reconnects with an exponential backoff (1 to 60 seconds). Before every (re)connect the clock offset is measured; if the ONYX.CENTER's clock does not answer within 10 seconds or sends invalid data, the previous offset is kept and the connect continues. Rejected credentials (HTTP 401/403) raise `aiohttp.ClientResponseError` without request headers, so the error never carries the access token. `resync()` forces a reconnect, e.g. to periodically replace the state with a fresh snapshot. `await client.close()` ends the stream immediately during backoff or at the next message or reconnect; break out of the loop inside `contextlib.aclosing(client.stream())` to release the connection immediately.
+The client applies the patches of the stream to its own copy of the state, so every event carries complete objects. On errors, or if no data arrives for 90 seconds, it reconnects with an exponential backoff (1 to 60 seconds). Before every (re)connect the clock offset is measured; if the ONYX.CENTER's clock does not answer within 10 seconds or sends invalid data, the previous offset is kept and the connect continues. Rejected credentials (HTTP 401/403) raise `aiohttp.ClientResponseError` without request headers, so the error never carries the access token. `resync()` forces a reconnect, e.g. to periodically replace the state with a fresh snapshot; calling `resync()` during a patch batch drops the remaining change events and the reconnect does not repeat them, so only the new `Snapshot` carries that state. `await client.close()` ends the stream immediately during backoff or at the next message or reconnect; break out of the loop inside `contextlib.aclosing(client.stream())` to release the connection immediately.
 
 ### Animations
 
@@ -166,11 +166,20 @@ ONYX reports movements as animations and keeps reporting the value from before a
 
 ### Examples
 
-The [`examples/streaming/main.py`](examples/streaming/main.py) script verifies the connection and streams shutter positions.
+The [`examples/streaming/main.py`](examples/streaming/main.py) script verifies the connection and streams shutter positions using `ONYX_ACCESS_TOKEN`, `ONYX_FINGERPRINT` and `ONYX_LOCAL_ADDRESS`.
+
+## Migration from 12.x to 13.0.0
+
+- `Configuration`, `create()`, `authorize()` and `exchange_code()` validate `local_address`, `access_token` and `fingerprint` and raise `InvalidConfigurationException` on invalid values. Surrounding whitespace is stripped from `local_address`, `access_token` and `fingerprint`; an empty `local_address` selects the cloud API with TLS enabled.
+- Path-taking methods (`device`, `send_command`, `cancel_command`, `group`, `send_group_command`, `cancel_group_command`, `enable_automation`, `disable_automation`) reject empty or `.`/`..` identifiers with `ValueError`.
+- Model equality (`__eq__`) requires matching concrete types and returns `NotImplemented` for other types instead of `False`.
+- REST methods and `authorize()` pass `raise_for_status=False`, so a caller-supplied `aiohttp.ClientSession(raise_for_status=True)` no longer raises `ClientResponseError` on non-200 responses; calls return `None`, `False` or a `VerifyResult` instead.
+- Malformed or non-JSON responses (including invalid JSON shapes) from REST methods and `authorize()` log an error without credentials and return `None` or `False` instead of raising decode or type errors. Connection errors and timeouts still raise; `verify()` still returns `VerifyResult.UNREACHABLE`.
+- REST and authorization requests enforce default HTTP timeouts (30 s; 60 s for `check_for_update()`), and SSE lines and events enforce a 16 MiB cap (`InvalidStreamDataException`).
 
 ## Migration from 11.x to 12.0.0
 
-- The client uses API `v6`; pass `api_version="v3"` to keep using v3 (deprecated, removed in 13.0.0).
+- The client uses API `v6`; pass `api_version="v3"` to keep using v3 (deprecated, removed in 14.0.0).
 - `events()`, `start()`, `stop()`, `set_event_callback()` and the `event_loop` parameters are removed; use `stream()`.
 - `Configuration` raises `InvalidConfigurationException` for an unsupported `api_version`.
 - `verify()` returns a `VerifyResult` instead of a boolean.
