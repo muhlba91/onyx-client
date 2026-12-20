@@ -170,9 +170,9 @@ The [`examples/streaming/main.py`](examples/streaming/main.py) script verifies t
 
 ## Migration from 12.x to 13.0.0
 
-- `Configuration`, `create()`, `authorize()` and `exchange_code()` validate `local_address`, `access_token` and `fingerprint` and raise `InvalidConfigurationException` on invalid values. Surrounding whitespace is stripped from `local_address`, `access_token` and `fingerprint`; an empty `local_address` selects the cloud API with TLS enabled.
+- `Configuration` and `create()` validate `local_address`, `access_token` and `fingerprint` and raise `InvalidConfigurationException` on invalid values; `authorize()` and `exchange_code()` raise `InvalidConfigurationException` on an invalid `local_address` (invalid credentials from the server are logged and return `None`). Surrounding whitespace is stripped from `local_address`, `access_token` and `fingerprint`; an empty `local_address` selects the cloud API with TLS enabled.
 - Path-taking methods (`device`, `send_command`, `cancel_command`, `group`, `send_group_command`, `cancel_group_command`, `enable_automation`, `disable_automation`) reject empty or `.`/`..` identifiers with `ValueError`.
-- Model equality (`__eq__`) requires matching concrete types and returns `NotImplemented` for other types instead of `False`.
+- Model equality (`__eq__`) compares only objects of the same concrete type: objects of different types, including a subclass and its base class, now compare unequal.
 - REST methods and `authorize()` pass `raise_for_status=False`, so a caller-supplied `aiohttp.ClientSession(raise_for_status=True)` no longer raises `ClientResponseError` on non-200 responses; calls return `None`, `False` or a `VerifyResult` instead.
 - Malformed or non-JSON responses (including invalid JSON shapes) from REST methods and `authorize()` log an error without credentials and return `None` or `False` instead of raising decode or type errors. Connection errors and timeouts still raise; `verify()` still returns `VerifyResult.UNREACHABLE`.
 - REST and authorization requests enforce default HTTP timeouts (30 s; 60 s for `check_for_update()`), and SSE lines and events enforce a 16 MiB cap (`InvalidStreamDataException`).
