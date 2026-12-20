@@ -2,11 +2,9 @@
 name: Scorecard Security
 
 on:
-  # For Branch-Protection check. Only the default branch is supported. See
-  # https://github.com/ossf/scorecard/blob/main/docs/checks.md#branch-protection
+  # branch-protection check (default branch only)
   branch_protection_rule:
-  # To guarantee Maintained check is occasionally updated. See
-  # https://github.com/ossf/scorecard/blob/main/docs/checks.md#maintained
+  # keep maintained check updated
   schedule:
     - cron: "20 7 * * 2"
   push:
@@ -14,23 +12,24 @@ on:
       - main
   workflow_dispatch:
 
-permissions: read-all
+permissions:
+  contents: read
 
 jobs:
   analysis:
     runs-on: ubuntu-latest
     name: Scorecard Analysis
     permissions:
-      # Needed to upload the results to code-scanning dashboard.
+      # upload results to code-scanning dashboard
       security-events: write
-      # Needed to publish results and get a badge (see publish_results below).
+      # publish results and badge
       id-token: write
       contents: read
       actions: read
-      # To allow GraphQL ListCommits to work
+      # GraphQL ListCommits access
       issues: read
       pull-requests: read
-      # To detect SAST tools
+      # detect SAST tools
       checks: read
 
     steps:
