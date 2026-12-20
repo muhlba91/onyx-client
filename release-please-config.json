@@ -11,7 +11,7 @@
     "include-v-in-tag": true,
     "skip-github-release": false,
     "pull-request-title-pattern": "chore(release): release ${version}",
-    "pull-request-header": ":robot: I have created a release",
+    "pull-request-header": "I have created a release",
     "label": "release",
     "changelog-type": "default",
     "changelog-sections": [
