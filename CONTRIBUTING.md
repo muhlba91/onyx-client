@@ -1,44 +1,33 @@
-# Contribution guidelines
+# Contribution Guidelines
 
-Contributing to this project should be as easy and transparent as possible, whether it's:
+Contributions are welcome in the form of:
 
 - Reporting a bug
 - Discussing the current state of the code
 - Submitting a fix
 - Proposing new features
 
-## Github is used for everything
+## GitHub Workflow
 
-Github is used to host code, to track issues and feature requests, as well as accept pull requests.
+GitHub hosts the source code, issues, feature requests and pull requests.
 
-Pull requests are the best way to propose changes to the codebase.
+1. Fork the repository and create a branch from `main`.
+2. Update the documentation if behavior or setup changes.
+3. Run the linters and tests (see [`README.md`](README.md#development)) and follow the commit rules in [`.conform.yaml`](.conform.yaml).
+4. Open a pull request.
 
-1. Fork the repo and create your branch from `master`.
-2. If you've changed something, update the documentation.
-3. Make sure your code lints.
-4. Issue that pull request!
+## License
 
-## Any contributions you make will be under the MIT Software License
+Contributions are submitted under the same MIT License ([`LICENSE`](LICENSE)) that covers the project. Contact the maintainer if that is a concern.
 
-In short, when you submit code changes, your submissions are understood to be under the
-same [MIT License](http://choosealicense.com/licenses/mit/) that covers the project. Feel free to contact the
-maintainers if that's a concern.
+## Reporting Bugs
 
-## Report bugs using Github's [issues](../../issues)
+Report bugs through [GitHub Issues](https://github.com/muhlba91/onyx-client/issues/new/choose).
 
-GitHub issues are used to track public bugs.
-Report a bug by [opening a new issue](../../issues/new/choose); it's that easy!
+Include the following details in bug reports:
 
-## Write bug reports with detail, background, and sample code
-
-**Great Bug Reports** tend to have:
-
-- A quick summary and/or background
-- Steps to reproduce
-  - Be specific!
-  - Give sample code if you can.
-- What you expected would happen
-- What actually happens
-- Notes (possibly including why you think this might be happening, or stuff you tried that didn't work)
-
-People *love* thorough bug reports. I'm not even kidding.
+- Summary and context
+- Specific steps to reproduce, with sample code if possible
+- Expected behavior
+- Actual behavior
+- Additional notes, such as root-cause hypotheses or workarounds tried
