@@ -62,7 +62,7 @@ class OnyxClient:
         if config.api_version == DEPRECATED_API_VERSION:
             # pragma: no mutate start
             _LOGGER.warning(
-                "ONYX API %s is deprecated and will be removed in onyx-client 13.0.0, use %s",
+                "ONYX API %s is deprecated and will be removed in onyx-client 14.0.0, use %s",
                 DEPRECATED_API_VERSION,
                 API_VERSION,
             )
@@ -102,7 +102,17 @@ class OnyxClient:
             # pragma: no mutate end
             return None
 
-        return SupportedVersions(data.get("versions") or [])
+        versions = data.get("versions")
+        if versions is not None and not isinstance(versions, list):
+            # pragma: no mutate start
+            _LOGGER.error(
+                "received invalid response from ONYX API for device %s: /versions",
+                self.config.identifier,
+            )
+            # pragma: no mutate end
+            return None
+
+        return SupportedVersions(versions or [])
 
     async def verify(self) -> VerifyResult:
         """Check if the ONYX.CENTER supports the configured API version and credentials."""
@@ -129,7 +139,7 @@ class OnyxClient:
     async def date_information(self) -> DateInformation | None:
         """Get all date related information of the ONYX.CENTER."""
         data = await self.url_helper.perform_get_request("/clock")
-        if data is None:
+        if not isinstance(data, dict):
             # pragma: no mutate start
             _LOGGER.error(
                 "could not call ONYX API for device %s: /clock",
@@ -138,11 +148,34 @@ class OnyxClient:
             # pragma: no mutate end
             return None
 
-        return DateInformation(
-            float(data.get("time") or 0),
-            data.get("zone"),
-            int(data.get("zone_offset") or 0),
-        )
+        raw_time = data.get("time")
+        raw_offset = data.get("zone_offset")
+        zone = data.get("zone")
+        if (
+            isinstance(raw_time, bool)
+            or isinstance(raw_offset, bool)
+            or (zone is not None and not isinstance(zone, str))
+        ):
+            # pragma: no mutate start
+            _LOGGER.error(
+                "received invalid response from ONYX API for device %s: /clock",
+                self.config.identifier,
+            )
+            # pragma: no mutate end
+            return None
+        try:
+            parsed_time = float(0 if raw_time is None else raw_time)
+            parsed_offset = int(0 if raw_offset is None else raw_offset)
+        except ValueError, TypeError:
+            # pragma: no mutate start
+            _LOGGER.error(
+                "received invalid response from ONYX API for device %s: /clock",
+                self.config.identifier,
+            )
+            # pragma: no mutate end
+            return None
+
+        return DateInformation(parsed_time, zone, parsed_offset)
 
     async def devices(self) -> list | None:
         """Get all devices controlled by the ONYX.CENTER.
@@ -150,7 +183,7 @@ class OnyxClient:
         The devices only contain the summary data; use ::device for the
         properties."""
         data = await self.url_helper.perform_get_request("/devices")
-        if data is None:
+        if not isinstance(data, dict):
             # pragma: no mutate start
             _LOGGER.error(
                 "could not call ONYX API for device %s: /devices",
@@ -159,7 +192,16 @@ class OnyxClient:
             # pragma: no mutate end
             return None
 
-        return [init_device(key, value) for key, value in data.items()]
+        try:
+            return [init_device(key, value) for key, value in data.items()]
+        except ValueError, TypeError, AttributeError:
+            # pragma: no mutate start
+            _LOGGER.error(
+                "received invalid response from ONYX API for device %s: /devices",
+                self.config.identifier,
+            )
+            # pragma: no mutate end
+            return None
 
     async def device(self, identifier: str) -> Device | None:
         """Get the device properties for a provided ID.
@@ -168,7 +210,7 @@ class OnyxClient:
         data = await self.url_helper.perform_get_request(
             f"/devices/{encode_path_segment(identifier)}"
         )
-        if data is None:
+        if not isinstance(data, dict):
             # pragma: no mutate start
             _LOGGER.error(
                 "could not call ONYX API for device %s: /devices/%s",
@@ -178,7 +220,17 @@ class OnyxClient:
             # pragma: no mutate end
             return None
 
-        return init_device(identifier, data)
+        try:
+            return init_device(identifier, data)
+        except ValueError, TypeError, AttributeError:
+            # pragma: no mutate start
+            _LOGGER.error(
+                "received invalid response from ONYX API for device %s: /devices/%s",
+                self.config.identifier,
+                identifier,
+            )
+            # pragma: no mutate end
+            return None
 
     async def send_command(self, identifier: str, command: DeviceCommand) -> bool:
         """Send a command to the device with the provided ID.
@@ -189,14 +241,14 @@ class OnyxClient:
             f"/devices/{encode_path_segment(identifier)}/command", command.data()
         )
         # pragma: no mutate start
-        if data is None:
+        if not isinstance(data, dict):
             _LOGGER.error(
                 "could not call ONYX API for device %s: /devices/%s/command",
                 self.config.identifier,
                 identifier,
             )
         # pragma: no mutate end
-        return data is not None
+        return isinstance(data, dict)
 
     async def cancel_command(self, identifier: str) -> bool:
         """Cancel a command to the device with the provided ID.
@@ -206,19 +258,19 @@ class OnyxClient:
             f"/devices/{encode_path_segment(identifier)}/command"
         )
         # pragma: no mutate start
-        if data is None:
+        if not isinstance(data, dict):
             _LOGGER.error(
                 "could not call ONYX API for device %s: /devices/%s/command",
                 self.config.identifier,
                 identifier,
             )
         # pragma: no mutate end
-        return data is not None
+        return isinstance(data, dict)
 
     async def groups(self) -> list | None:
         """Get all groups controlled by the ONYX.CENTER."""
         data = await self.url_helper.perform_get_request("/groups")
-        if data is None:
+        if not isinstance(data, dict):
             # pragma: no mutate start
             _LOGGER.error(
                 "could not call ONYX API for device %s: /groups",
@@ -227,7 +279,16 @@ class OnyxClient:
             # pragma: no mutate end
             return None
 
-        return [init_group(key, value) for key, value in data.items()]
+        try:
+            return [init_group(key, value) for key, value in data.items()]
+        except ValueError, TypeError, AttributeError:
+            # pragma: no mutate start
+            _LOGGER.error(
+                "received invalid response from ONYX API for device %s: /groups",
+                self.config.identifier,
+            )
+            # pragma: no mutate end
+            return None
 
     async def group(self, identifier: str) -> Group | None:
         """Get the group properties for a provided ID.
@@ -236,7 +297,7 @@ class OnyxClient:
         data = await self.url_helper.perform_get_request(
             f"/groups/{encode_path_segment(identifier)}"
         )
-        if data is None:
+        if not isinstance(data, dict):
             # pragma: no mutate start
             _LOGGER.error(
                 "could not call ONYX API for device %s: /groups/%s",
@@ -246,7 +307,17 @@ class OnyxClient:
             # pragma: no mutate end
             return None
 
-        return init_group(identifier, data)
+        try:
+            return init_group(identifier, data)
+        except ValueError, TypeError, AttributeError:
+            # pragma: no mutate start
+            _LOGGER.error(
+                "received invalid response from ONYX API for device %s: /groups/%s",
+                self.config.identifier,
+                identifier,
+            )
+            # pragma: no mutate end
+            return None
 
     async def send_group_command(self, identifier: str, command: DeviceCommand) -> bool:
         """Send a command to the group with the provided ID.
@@ -256,7 +327,7 @@ class OnyxClient:
         data = await self.url_helper.perform_post_request(
             f"/groups/{encode_path_segment(identifier)}/command", command.data()
         )
-        if data is None:
+        if not isinstance(data, dict):
             # pragma: no mutate start
             _LOGGER.error(
                 "could not call ONYX API for device %s: /groups/%s/command",
@@ -266,11 +337,22 @@ class OnyxClient:
             # pragma: no mutate end
             return False
 
+        results = data.get("results")
+        if results is not None and not isinstance(results, dict):
+            # pragma: no mutate start
+            _LOGGER.error(
+                "received invalid response from ONYX API for device %s: /groups/%s/command",
+                self.config.identifier,
+                identifier,
+            )
+            # pragma: no mutate end
+            return False
+
         # pragma: no mutate start
         unsuccessful = [
             key
-            for (key, value) in (data.get("results") or {}).items()
-            if value.get("status_code", 501) != 200
+            for (key, value) in (results or {}).items()
+            if not isinstance(value, dict) or value.get("status_code", 501) != 200
         ]
         if len(unsuccessful) > 0:
             _LOGGER.error(
@@ -289,19 +371,21 @@ class OnyxClient:
             f"/groups/{encode_path_segment(identifier)}/command"
         )
         # pragma: no mutate start
-        if data is None:
+        if not isinstance(data, dict):
             _LOGGER.error(
                 "could not call ONYX API for device %s: /groups/%s/command",
                 self.config.identifier,
                 identifier,
             )
         # pragma: no mutate end
-        return data is not None
+        return isinstance(data, dict)
 
     async def automations(self) -> list | None:
         """Get all automations configured on the ONYX.CENTER (API v6)."""
         data = await self.url_helper.perform_get_request("/automations")
-        if data is None:
+        if not isinstance(data, list) or not all(
+            isinstance(value, dict) for value in data
+        ):
             # pragma: no mutate start
             _LOGGER.error(
                 "could not call ONYX API for device %s: /automations",
@@ -335,7 +419,7 @@ class OnyxClient:
         action: enable or disable"""
         path = f"/automations/{encode_path_segment(identifier)}/{action}"
         data = await self.url_helper.perform_post_request(path)
-        if data is None:
+        if not isinstance(data, dict):
             # pragma: no mutate start
             _LOGGER.error(
                 "could not call ONYX API for device %s: %s",
@@ -350,7 +434,10 @@ class OnyxClient:
     async def update_status(self) -> UpdateStatus | None:
         """Get the installed and available software version (API v6)."""
         data = await self.url_helper.perform_get_request("/update")
-        if data is None:
+        if not isinstance(data, dict) or (
+            data.get("available") is not None
+            and not isinstance(data.get("available"), dict)
+        ):
             # pragma: no mutate start
             _LOGGER.error(
                 "could not call ONYX API for device %s: /update",
@@ -386,7 +473,10 @@ class OnyxClient:
         path: the URL path
         timeout: the request timeout override"""
         data = await self.url_helper.perform_post_request(path, timeout=timeout)
-        if data is None:
+        if not isinstance(data, dict) or (
+            data.get("available") is not None
+            and not isinstance(data.get("available"), dict)
+        ):
             # pragma: no mutate start
             _LOGGER.error(
                 "could not call ONYX API for device %s: %s",

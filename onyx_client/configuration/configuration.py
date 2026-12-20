@@ -1,5 +1,7 @@
 """Onyx Client API configuration."""
 
+import ipaddress
+import re
 import unicodedata
 from urllib.parse import urlsplit
 
@@ -7,12 +9,37 @@ from ..exception.invalid_configuration import InvalidConfigurationException
 from ..utils.const import API_VERSION, DEPRECATED_API_VERSION
 from ..utils.sanitize import MASK
 
+_HOSTNAME_LABEL = re.compile(r"^[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?$")
+
 
 def _has_disallowed_chars(value: str) -> bool:
     """Return True if value contains whitespace or control/format characters.
 
     value: the string to inspect"""
     return any(ch.isspace() or unicodedata.category(ch) in ("Cc", "Cf") for ch in value)
+
+
+def _is_valid_host(host: str, bracketed: bool) -> bool:
+    """Return True if host is a valid IP literal or RFC 1123/IDN hostname.
+
+    host: the hostname extracted from urlsplit
+    bracketed: whether the original authority used IPv6 brackets"""
+    if bracketed:
+        # urlsplit already validates bracketed IPv6 literals; disallow zone IDs
+        return "%" not in host
+    try:
+        ipaddress.IPv4Address(host)
+        return True
+    except ValueError:
+        pass
+    try:
+        ascii_host = host.encode("idna").decode("ascii")
+    except UnicodeError:
+        return False
+    labels_host = ascii_host.removesuffix(".")
+    if not labels_host or len(labels_host) > 253:
+        return False
+    return all(_HOSTNAME_LABEL.match(label) for label in labels_host.split("."))
 
 
 def normalize_local_address(local_address: str | None) -> str | None:
@@ -34,9 +61,7 @@ def normalize_local_address(local_address: str | None) -> str | None:
     try:
         parsed = urlsplit(f"https://{address}")
         port = parsed.port
-        if parsed.hostname:
-            parsed.hostname.encode("idna")
-    except (ValueError, UnicodeError) as ex:
+    except ValueError as ex:
         raise InvalidConfigurationException("INVALID_LOCAL_ADDRESS") from ex
     if (
         not parsed.hostname
@@ -47,9 +72,25 @@ def normalize_local_address(local_address: str | None) -> str | None:
         or parsed.query
         or parsed.fragment
         or parsed.netloc != address
+        or not _is_valid_host(parsed.hostname, address.startswith("["))
     ):
         raise InvalidConfigurationException("INVALID_LOCAL_ADDRESS")
     return address
+
+
+def _normalize_credential(value: str | None, error_code: str) -> str:
+    """Strip and validate a required credential string.
+
+    Raises InvalidConfigurationException on invalid input.
+
+    value: the raw credential value
+    error_code: the exception code on failure"""
+    if not isinstance(value, str):
+        raise InvalidConfigurationException(error_code)
+    cleaned = value.strip()
+    if not cleaned or _has_disallowed_chars(cleaned):
+        raise InvalidConfigurationException(error_code)
+    return cleaned
 
 
 class Configuration:
@@ -74,21 +115,24 @@ class Configuration:
             raise InvalidConfigurationException("UNSUPPORTED_API_VERSION")
 
         normalized_address = normalize_local_address(local_address)
-        if (
-            not isinstance(access_token, str)
-            or not access_token
-            or _has_disallowed_chars(access_token)
-        ):
-            raise InvalidConfigurationException("INVALID_ACCESS_TOKEN")
-        if normalized_address is None and (
-            not isinstance(fingerprint, str)
-            or not fingerprint.strip()
-            or fingerprint.strip() in (".", "..")
-        ):
-            raise InvalidConfigurationException("INVALID_FINGERPRINT")
+        normalized_token = _normalize_credential(access_token, "INVALID_ACCESS_TOKEN")
 
-        self.fingerprint = fingerprint
-        self.access_token = access_token
+        normalized_fingerprint: str | None
+        if fingerprint is None or (
+            isinstance(fingerprint, str) and not fingerprint.strip()
+        ):
+            if normalized_address is None:
+                raise InvalidConfigurationException("INVALID_FINGERPRINT")
+            normalized_fingerprint = None
+        else:
+            normalized_fingerprint = _normalize_credential(
+                fingerprint, "INVALID_FINGERPRINT"
+            )
+            if normalized_fingerprint in (".", ".."):
+                raise InvalidConfigurationException("INVALID_FINGERPRINT")
+
+        self.fingerprint = normalized_fingerprint
+        self.access_token = normalized_token
         self.local_address = normalized_address
         self.api_version = api_version
 

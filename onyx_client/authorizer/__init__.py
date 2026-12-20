@@ -1,5 +1,6 @@
 """Onyx Client authorizer."""
 
+import json
 import logging
 
 import aiohttp
@@ -16,7 +17,7 @@ from ..utils.const import (
     REQUEST_TIMEOUT,
 )
 from ..utils.response import check
-from ..utils.sanitize import protect
+from ..utils.sanitize import describe_exception, protect
 
 _LOGGER = protect(logging.getLogger(__name__))
 
@@ -75,8 +76,25 @@ async def authorize(
             _LOGGER.error("could not authorize client for ONYX API")
             # pragma: no mutate end
             return None
-        data = await response.json()
+        try:
+            data = await response.json()
+        except (
+            aiohttp.ContentTypeError,
+            json.JSONDecodeError,
+            UnicodeDecodeError,
+            RecursionError,
+        ) as ex:
+            # pragma: no mutate start
+            _LOGGER.error(
+                "received invalid JSON from ONYX API: /authorize (%s)",
+                describe_exception(ex),
+            )
+            # pragma: no mutate end
+            return None
         if not isinstance(data, dict):
+            # pragma: no mutate start
+            _LOGGER.error("received invalid response from ONYX API: /authorize")
+            # pragma: no mutate end
             return None
         try:
             return Configuration(
@@ -85,6 +103,9 @@ async def authorize(
                 local_address=normalized_address,
             )
         except InvalidConfigurationException:
+            # pragma: no mutate start
+            _LOGGER.error("received invalid credentials from ONYX API: /authorize")
+            # pragma: no mutate end
             return None
 
 

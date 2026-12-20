@@ -73,11 +73,13 @@ async def test_stream_rejected_credentials_carry_no_token(mocked, client):
 
 
 @pytest.mark.asyncio
-async def test_non_json_response_carries_no_token(mocked, client):
+async def test_non_json_response_logs_no_token(mocked, client, caplog):
     mocked.get(f"{URL}/devices", status=200, body="<html>", content_type="text/html")
-    with pytest.raises(aiohttp.ContentTypeError) as info:
-        await client.devices()
-    assert_no_token(info.value)
+    with caplog.at_level(logging.DEBUG):
+        assert await client.devices() is None
+    assert "received invalid JSON" in caplog.text
+    assert TOKEN not in caplog.text
+    assert "Authorization" not in caplog.text
 
 
 @pytest.mark.asyncio

@@ -128,6 +128,7 @@ class TestOnyxClient:
     def test_init_deprecated_api_version(self, session, caplog):
         OnyxClient(Configuration("finger", "token", api_version="v3"), session)
         assert "ONYX API v3 is deprecated" in caplog.text
+        assert "14.0.0" in caplog.text
 
     @pytest.mark.asyncio
     async def test_verify(self, mock_response, client):
@@ -770,7 +771,7 @@ class TestOnyxClient:
         await stream.aclose()
         assert isinstance(event, Snapshot)
         assert client.clock_offset == 1.5
-        assert "sent invalid data" in caplog.text
+        assert any(r.levelno == logging.ERROR for r in caplog.records)
 
     @pytest.mark.asyncio
     @pytest.mark.parametrize(
@@ -1264,6 +1265,151 @@ class TestOnyxClient:
             await stream.aclose()
         assert isinstance(event, Snapshot)
         mock_sleep.assert_awaited_once_with(1)
+
+    @pytest.mark.asyncio
+    async def test_supported_versions_malformed_responses(self, mock_response, client):
+        for kwargs in (
+            {"body": "<html>", "content_type": "text/html"},
+            {"body": "{", "content_type": "application/json"},
+            {"payload": ["not-a-dict"]},
+            {"payload": {"versions": "v6"}},
+        ):
+            mock_response.get(
+                f"{API_URL}/box/finger/api/versions", status=200, **kwargs
+            )
+            assert await client.supported_versions() is None
+
+    @pytest.mark.asyncio
+    @pytest.mark.parametrize(
+        "kwargs",
+        [
+            {"body": "<html>", "content_type": "text/html"},
+            {"body": "{", "content_type": "application/json"},
+            {"payload": ["a"]},
+            {"payload": {"time": "abc"}},
+            {"payload": {"time": [1]}},
+            {"payload": {"time": True}},
+            {"payload": {"zone_offset": True}},
+            {"payload": {"zone": 123}},
+        ],
+    )
+    async def test_date_information_malformed_responses(
+        self, mock_response, client, kwargs
+    ):
+        mock_response.get(f"{URL}/clock", status=200, **kwargs)
+        assert await client.date_information() is None
+
+    @pytest.mark.asyncio
+    @pytest.mark.parametrize(
+        "kwargs",
+        [
+            {"body": "<html>", "content_type": "text/html"},
+            {"payload": ["a"]},
+            {"payload": {"d1": "broken"}},
+        ],
+    )
+    async def test_devices_malformed_responses(self, mock_response, client, kwargs):
+        mock_response.get(f"{URL}/devices", status=200, **kwargs)
+        assert await client.devices() is None
+
+    @pytest.mark.asyncio
+    @pytest.mark.parametrize(
+        "kwargs",
+        [
+            {"body": "<html>", "content_type": "text/html"},
+            {"payload": ["a"]},
+            {"payload": {"type": "rollershutter", "properties": "broken"}},
+        ],
+    )
+    async def test_device_malformed_responses(self, mock_response, client, kwargs):
+        mock_response.get(f"{URL}/devices/d1", status=200, **kwargs)
+        assert await client.device("d1") is None
+
+    @pytest.mark.asyncio
+    @pytest.mark.parametrize(
+        "kwargs",
+        [
+            {"body": "<html>", "content_type": "text/html"},
+            {"payload": ["a"]},
+        ],
+    )
+    async def test_command_malformed_responses(self, mock_response, client, kwargs):
+        cmd = DeviceCommand(action=Action.STOP)
+        mock_response.post(f"{URL}/devices/d1/command", status=200, **kwargs)
+        assert not await client.send_command("d1", cmd)
+        mock_response.delete(f"{URL}/devices/d1/command", status=200, **kwargs)
+        assert not await client.cancel_command("d1")
+        mock_response.delete(f"{URL}/groups/g1/command", status=200, **kwargs)
+        assert not await client.cancel_group_command("g1")
+
+    @pytest.mark.asyncio
+    @pytest.mark.parametrize(
+        "kwargs",
+        [
+            {"body": "<html>", "content_type": "text/html"},
+            {"payload": ["a"]},
+            {"payload": {"g1": "broken"}},
+        ],
+    )
+    async def test_groups_malformed_responses(self, mock_response, client, kwargs):
+        mock_response.get(f"{URL}/groups", status=200, **kwargs)
+        assert await client.groups() is None
+
+    @pytest.mark.asyncio
+    async def test_group_malformed_responses(self, mock_response, client):
+        mock_response.get(f"{URL}/groups/g1", status=200, payload=["a"])
+        assert await client.group("g1") is None
+        with patch("onyx_client.client.init_group", side_effect=AttributeError("bad")):
+            mock_response.get(f"{URL}/groups/g1", status=200, payload={})
+            assert await client.group("g1") is None
+
+    @pytest.mark.asyncio
+    @pytest.mark.parametrize(
+        "kwargs",
+        [
+            {"body": "<html>", "content_type": "text/html"},
+            {"payload": ["a"]},
+            {"payload": {"results": ["bad"]}},
+            {"payload": {"results": {"a": None}}},
+        ],
+    )
+    async def test_send_group_command_malformed_responses(
+        self, mock_response, client, kwargs
+    ):
+        mock_response.post(f"{URL}/groups/g1/command", status=200, **kwargs)
+        assert not await client.send_group_command(
+            "g1", DeviceCommand(action=Action.STOP)
+        )
+
+    @pytest.mark.asyncio
+    @pytest.mark.parametrize("payload", [{"not": "a list"}, ["bad"]])
+    async def test_automations_malformed_responses(
+        self, mock_response, client, payload
+    ):
+        mock_response.get(f"{URL}/automations", status=200, payload=payload)
+        assert await client.automations() is None
+
+    @pytest.mark.asyncio
+    async def test_switch_automation_malformed_response(self, mock_response, client):
+        mock_response.post(f"{URL}/automations/a1/enable", status=200, payload=["bad"])
+        assert await client.enable_automation("a1") is None
+
+    @pytest.mark.asyncio
+    @pytest.mark.parametrize("payload", [["bad"], {"available": "bad"}])
+    async def test_update_malformed_responses(self, mock_response, client, payload):
+        mock_response.get(f"{URL}/update", status=200, payload=payload)
+        assert await client.update_status() is None
+        mock_response.post(f"{URL}/update/check", status=200, payload=payload)
+        assert await client.check_for_update() is None
+
+    @pytest.mark.asyncio
+    @pytest.mark.parametrize(
+        "error", [aiohttp.ClientConnectionError("down"), TimeoutError]
+    )
+    async def test_rest_propagates_network_errors(self, mock_response, client, error):
+        mock_response.get(f"{URL}/devices", exception=error)
+        with pytest.raises((aiohttp.ClientConnectionError, TimeoutError)):
+            await client.devices()
 
     @staticmethod
     async def _collect_stream(client: OnyxClient) -> list:

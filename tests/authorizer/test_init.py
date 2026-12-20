@@ -185,21 +185,67 @@ async def test_authorize_invalid_local_address():
 
 @pytest.mark.asyncio
 @pytest.mark.parametrize(
-    "payload",
+    ("payload", "expected_log"),
     [
-        ["not-a-dict"],
-        {},
-        {"fingerprint": "finger"},
-        {"fingerprint": "finger", "token": ""},
-        {"token": "token"},
-        {"fingerprint": "", "token": "token"},
+        (["not-a-dict"], "received invalid response"),
+        ({}, "received invalid credentials"),
+        ({"fingerprint": "finger"}, "received invalid credentials"),
+        ({"fingerprint": "finger", "token": ""}, "received invalid credentials"),
+        ({"token": "token"}, "received invalid credentials"),
+        ({"fingerprint": "", "token": "token"}, "received invalid credentials"),
+        ({"fingerprint": "..", "token": "token"}, "received invalid credentials"),
     ],
 )
-async def test_authorize_invalid_payload(payload):
+async def test_authorize_invalid_payload(payload, expected_log, caplog):
     session = aiohttp.ClientSession()
     with aioresponses() as mock_response:
         mock_response.post(f"{API_URL}/authorize", status=200, payload=payload)
         assert await authorize("code", session) is None
+    await session.close()
+    assert expected_log in caplog.text
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    "kwargs",
+    [
+        {"body": "<html>error</html>", "content_type": "text/html"},
+        {"body": "{", "content_type": "application/json"},
+    ],
+    ids=["html", "broken-json"],
+)
+async def test_authorize_non_json_response(kwargs, caplog):
+    session = aiohttp.ClientSession()
+    with aioresponses() as mock_response:
+        mock_response.post(f"{API_URL}/authorize", status=200, **kwargs)
+        assert await authorize("code", session) is None
+    await session.close()
+    assert "received invalid JSON" in caplog.text
+
+
+@pytest.mark.asyncio
+async def test_exchange_code_non_json_response(caplog):
+    session = aiohttp.ClientSession()
+    with aioresponses() as mock_response:
+        mock_response.post(
+            f"{API_URL}/authorize",
+            status=200,
+            body="<html>",
+            content_type="text/html",
+        )
+        assert await exchange_code("code", client_session=session) is None
+    await session.close()
+    assert "received invalid JSON" in caplog.text
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("error", [aiohttp.ClientConnectionError("down"), TimeoutError])
+async def test_authorize_propagates_network_errors(error):
+    session = aiohttp.ClientSession()
+    with aioresponses() as mock_response:
+        mock_response.post(f"{API_URL}/authorize", exception=error)
+        with pytest.raises((aiohttp.ClientConnectionError, TimeoutError)):
+            await authorize("code", session)
     await session.close()
 
 
