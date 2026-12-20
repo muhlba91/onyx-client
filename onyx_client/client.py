@@ -3,6 +3,7 @@
 import asyncio
 import json
 import logging
+import math
 import time
 from collections.abc import AsyncGenerator
 from contextlib import aclosing
@@ -166,7 +167,9 @@ class OnyxClient:
         try:
             parsed_time = float(0 if raw_time is None else raw_time)
             parsed_offset = int(0 if raw_offset is None else raw_offset)
-        except ValueError, TypeError:
+            if not math.isfinite(parsed_time):
+                raise ValueError("NON_FINITE_TIME")
+        except ValueError, TypeError, OverflowError:
             # pragma: no mutate start
             _LOGGER.error(
                 "received invalid response from ONYX API for device %s: /clock",
