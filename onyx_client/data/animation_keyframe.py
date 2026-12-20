@@ -41,11 +41,11 @@ class AnimationKeyframe:
         return f"AnimationKeyframe(value={self.value}, duration={self.duration}, delay={self.delay}, interpolation={self.interpolation})"
 
     def __eq__(self, other):
-        if isinstance(self, other.__class__):
-            return (
-                self.value == other.value
-                and self.duration == other.duration
-                and self.delay == other.delay
-                and self.interpolation == other.interpolation
-            )
-        return False
+        if type(self) is not type(other):
+            return NotImplemented
+        return (
+            self.value == other.value
+            and self.duration == other.duration
+            and self.delay == other.delay
+            and self.interpolation == other.interpolation
+        )

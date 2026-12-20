@@ -8,9 +8,9 @@ class NumericValue:
 
     def __init__(
         self,
-        value: int,
-        minimum: int,
-        maximum: int,
+        value: float | None,
+        minimum: float | None,
+        maximum: float | None,
         readonly: bool,
         animation: AnimationValue | None = None,
     ):
@@ -68,12 +68,12 @@ class NumericValue:
         )
 
     def __eq__(self, other):
-        if isinstance(self, other.__class__):
-            return (
-                self.value == other.value
-                and self.minimum == other.minimum
-                and self.maximum == other.maximum
-                and self.readonly == other.readonly
-                and self.animation == other.animation
-            )
-        return False
+        if type(self) is not type(other):
+            return NotImplemented
+        return (
+            self.value == other.value
+            and self.minimum == other.minimum
+            and self.maximum == other.maximum
+            and self.readonly == other.readonly
+            and self.animation == other.animation
+        )

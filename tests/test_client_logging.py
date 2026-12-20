@@ -41,7 +41,7 @@ async def test_stream_reconnect_log_has_no_token(mocked, client, caplog, status)
     mocked.get(f"{URL}/events", status=200, body="event: snapshot\ndata: {}\n\n")
     with (
         caplog.at_level(logging.DEBUG),
-        patch("onyx_client.client.asyncio.sleep", new_callable=AsyncMock),
+        patch.object(OnyxClient, "_wait_backoff", new_callable=AsyncMock),
     ):
         stream = client.stream()
         events = [await anext(stream) for _ in range(2)]

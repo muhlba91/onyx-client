@@ -11,7 +11,7 @@ class DeviceCommand:
     def __init__(
         self,
         properties: dict | None = None,
-        action: Action = None,
+        action: Action | None = None,
         valid_from: int | None = None,
         best_before: int | None = None,
         attributes: list[CommandAttribute] | None = None,

@@ -1,3 +1,5 @@
+"""Shared pytest fixtures and aiohttp response test patches."""
+
 from pathlib import Path
 from unittest.mock import MagicMock
 
@@ -20,5 +22,5 @@ FIXTURES = Path(__file__).parent / "fixtures" / "v6"
 
 @pytest.fixture
 def captured():
-    """Read an anonymised capture of a real ONYX.CENTER (firmware 2.13.4)."""
+    """Read an anonymized capture of a real ONYX.CENTER (firmware 2.13.4)."""
     return lambda name: (FIXTURES / name).read_text()

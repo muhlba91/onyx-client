@@ -2,14 +2,20 @@
 
 from typing import Any
 
+MAX_DEPTH = 64
 
-def merge_patch(target: Any, patch: Any) -> Any:
+
+def merge_patch(target: Any, patch: Any, max_depth: int = MAX_DEPTH) -> Any:
     """Apply a JSON merge patch to the target without modifying it.
 
-    Objects are merged recursively, null removes a key, anything else replaces.
+    Objects are merged recursively up to max_depth, null removes a key,
+    anything else replaces. Raises ValueError if nesting exceeds max_depth.
 
     target: the JSON document to patch
-    patch: the JSON merge patch"""
+    patch: the JSON merge patch
+    max_depth: maximum allowed object nesting depth"""
+    if max_depth < 0:
+        raise ValueError("MERGE_PATCH_DEPTH_EXCEEDED")
     if not isinstance(patch, dict):
         return patch
     result = dict(target) if isinstance(target, dict) else {}
@@ -17,5 +23,5 @@ def merge_patch(target: Any, patch: Any) -> Any:
         if value is None:
             result.pop(key, None)
         else:
-            result[key] = merge_patch(result.get(key), value)
+            result[key] = merge_patch(result.get(key), value, max_depth=max_depth - 1)
     return result

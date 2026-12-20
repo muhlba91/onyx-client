@@ -10,8 +10,19 @@ from aiohttp.test_utils import TestServer
 from aioresponses import aioresponses
 
 from onyx_client.configuration.configuration import Configuration
-from onyx_client.helpers.url import UrlHelper
-from onyx_client.utils.const import API_HEADERS, API_URL, API_VERSION
+from onyx_client.exception.invalid_stream_data import InvalidStreamDataException
+from onyx_client.helpers.url import UrlHelper, encode_path_segment
+from onyx_client.utils.const import (
+    API_HEADERS,
+    API_URL,
+    API_VERSION,
+    REQUEST_CONNECT_TIMEOUT,
+    REQUEST_TIMEOUT,
+)
+
+DEFAULT_TIMEOUT = aiohttp.ClientTimeout(
+    total=REQUEST_TIMEOUT, sock_connect=REQUEST_CONNECT_TIMEOUT
+)
 
 
 class TestUrlHelper:
@@ -21,16 +32,16 @@ class TestUrlHelper:
         yield sess
         await sess.close()
 
-    @pytest_asyncio.fixture
+    @pytest.fixture
     def mock_response(self):
         with aioresponses() as mocked:
             yield mocked
 
-    @pytest_asyncio.fixture
+    @pytest.fixture
     def helper(self, session) -> UrlHelper:
         yield UrlHelper(Configuration("finger", "token"), session)
 
-    @pytest_asyncio.fixture
+    @pytest.fixture
     def helper_local(self, session) -> UrlHelper:
         yield UrlHelper(
             Configuration("finger", "token", local_address="localhost"), session
@@ -45,6 +56,15 @@ class TestUrlHelper:
 
     def test_base_url(self, helper):
         assert helper._base_url() == f"{API_URL}/box/finger/api/{API_VERSION}"
+
+    @pytest.mark.parametrize("segment", ["", ".", "..", None])
+    def test_encode_path_segment_rejects_invalid(self, segment):
+        with pytest.raises(ValueError, match="INVALID_PATH_SEGMENT"):
+            encode_path_segment(segment)
+
+    def test_base_url_quotes_fingerprint(self, session):
+        helper = UrlHelper(Configuration("../x", "token"), session)
+        assert helper._base_url() == f"{API_URL}/box/..%2Fx/api/{API_VERSION}"
 
     def test_base_url_local(self, helper_local):
         assert helper_local._base_url() == f"https://localhost/api/{API_VERSION}"
@@ -78,6 +98,8 @@ class TestUrlHelper:
             mock_get.assert_called_once_with(
                 f"{API_URL}/box/finger/api/{API_VERSION}/path",
                 headers=helper._headers,
+                timeout=DEFAULT_TIMEOUT,
+                raise_for_status=False,
                 ssl=True,
             )
 
@@ -96,6 +118,8 @@ class TestUrlHelper:
             mock_get.assert_called_once_with(
                 f"https://localhost/api/{API_VERSION}/path",
                 headers=helper_local._headers,
+                timeout=DEFAULT_TIMEOUT,
+                raise_for_status=False,
                 ssl=False,
             )
 
@@ -118,6 +142,8 @@ class TestUrlHelper:
             mock_delete.assert_called_once_with(
                 f"{API_URL}/box/finger/api/{API_VERSION}/path",
                 headers=helper._headers,
+                timeout=DEFAULT_TIMEOUT,
+                raise_for_status=False,
                 ssl=True,
             )
 
@@ -138,6 +164,8 @@ class TestUrlHelper:
             mock_delete.assert_called_once_with(
                 f"https://localhost/api/{API_VERSION}/path",
                 headers=helper_local._headers,
+                timeout=DEFAULT_TIMEOUT,
+                raise_for_status=False,
                 ssl=False,
             )
 
@@ -162,6 +190,8 @@ class TestUrlHelper:
                 f"{API_URL}/box/finger/api/{API_VERSION}/path",
                 json=payload,
                 headers=helper._headers,
+                timeout=DEFAULT_TIMEOUT,
+                raise_for_status=False,
                 ssl=True,
             )
 
@@ -182,6 +212,8 @@ class TestUrlHelper:
                 f"https://localhost/api/{API_VERSION}/path",
                 json=payload,
                 headers=helper_local._headers,
+                timeout=DEFAULT_TIMEOUT,
+                raise_for_status=False,
                 ssl=False,
             )
 
@@ -218,8 +250,30 @@ class TestUrlHelper:
                 "GET",
                 f"https://localhost/api/{API_VERSION}/clock",
                 headers=helper_local._headers,
+                timeout=DEFAULT_TIMEOUT,
+                raise_for_status=False,
                 ssl=False,
             )
+
+    @pytest.mark.asyncio
+    async def test_perform_status_request_error_carries_no_token(
+        self, mock_response, session
+    ):
+        helper = UrlHelper(Configuration("finger", "t0k3n-dummy"), session)
+        req_info = aiohttp.RequestInfo(
+            aiohttp.client.URL(f"{API_URL}/box/finger/api/{API_VERSION}/logout"),
+            "POST",
+            helper._headers,
+            aiohttp.client.URL(f"{API_URL}/box/finger/api/{API_VERSION}/logout"),
+        )
+        mock_response.post(
+            f"{API_URL}/box/finger/api/{API_VERSION}/logout",
+            exception=aiohttp.TooManyRedirects(req_info, ()),
+        )
+        with pytest.raises(aiohttp.ClientResponseError) as info:
+            await helper.perform_status_request("POST", "/logout")
+        assert "t0k3n-dummy" not in repr(info.value)
+        assert "t0k3n-dummy" not in repr(info.value.args)
 
     def test_url_deprecated_api_version(self, session):
         helper = UrlHelper(Configuration("finger", "token", api_version="v3"), session)
@@ -356,3 +410,39 @@ class TestUrlHelper:
                 pass
         assert "t0k3n-dummy" not in repr(info.value)
         assert "t0k3n-dummy" not in repr(info.value.args)
+
+    @pytest.mark.asyncio
+    @pytest.mark.parametrize("body", [b"123456\n", b"123456"])
+    async def test_start_stream_line_too_long(self, mock_response, helper, body):
+        mock_response.get(
+            f"{API_URL}/box/finger/api/{API_VERSION}/events", status=200, body=body
+        )
+        with (
+            patch("onyx_client.helpers.url.STREAM_MAX_LINE_BYTES", 5),
+            pytest.raises(InvalidStreamDataException, match="STREAM_LINE_TOO_LONG"),
+        ):
+            async for _ in helper.start_stream("/events"):
+                pass
+
+    @pytest.mark.asyncio
+    async def test_start_stream_exact_max_line_bytes(self, mock_response, helper):
+        mock_response.get(
+            f"{API_URL}/box/finger/api/{API_VERSION}/events",
+            status=200,
+            body=b"12345\n67890",
+        )
+        with patch("onyx_client.helpers.url.STREAM_MAX_LINE_BYTES", 5):
+            lines = [line async for line in helper.start_stream("/events")]
+        assert lines == ["12345", "67890"]
+
+    @pytest.mark.asyncio
+    async def test_perform_post_request_custom_timeout(self, mock_response, helper):
+        custom_timeout = aiohttp.ClientTimeout(total=60, sock_connect=10)
+        with patch.object(
+            helper.client_session, "post", wraps=helper.client_session.post
+        ) as mock_post:
+            mock_response.post(
+                f"{API_URL}/box/finger/api/{API_VERSION}/path", status=200, payload={}
+            )
+            await helper.perform_post_request("/path", timeout=custom_timeout)
+            assert mock_post.call_args.kwargs["timeout"] == custom_timeout

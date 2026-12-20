@@ -1,16 +1,19 @@
 """Tests for the Base Device class."""
 
-import pytest_asyncio
+from unittest.mock import ANY
+
+import pytest
 
 from onyx_client.data.active_command import ActiveCommand
 from onyx_client.data.device_mode import DeviceMode
 from onyx_client.device.device import Device
+from onyx_client.device.shutter import Shutter
 from onyx_client.enum.action import Action
 from onyx_client.enum.device_type import DeviceType
 
 
 class TestDevice:
-    @pytest_asyncio.fixture
+    @pytest.fixture
     def device_mode(self):
         yield DeviceMode(DeviceType.ROLLERSHUTTER)
 
@@ -48,12 +51,19 @@ class TestDevice:
         )
 
     def test_eq(self, device_mode):
-        assert Device(
-            "id", "name", DeviceType.AWNING, device_mode, list(Action)
-        ) == Device("id", "name1", DeviceType.AWNING, device_mode, list(Action))
+        device = Device("id", "name", DeviceType.AWNING, device_mode, list(Action))
+        assert device == Device(
+            "id", "name1", DeviceType.AWNING, device_mode, list(Action)
+        )
+        assert device == ANY
 
     def test_not_eq(self, device_mode):
-        assert Device("id", "name", DeviceType.AWNING, device_mode, list(Action)) != 10
-        assert Device(
-            "id", "name", DeviceType.AWNING, device_mode, list(Action)
-        ) != Device("other_id", "name", DeviceType.AWNING, device_mode, list(Action))
+        device = Device("id", "name", DeviceType.AWNING, device_mode, list(Action))
+        shutter = Shutter("id", "name", DeviceType.AWNING, device_mode, list(Action))
+        assert device != 10
+        assert device != object()
+        assert device != shutter
+        assert shutter != device
+        assert device != Device(
+            "other_id", "name", DeviceType.AWNING, device_mode, list(Action)
+        )

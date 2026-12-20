@@ -34,3 +34,11 @@ def test_merge_patch_does_not_modify_target():
     target = {"a": {"b": "c"}}
     merge_patch(target, {"a": {"b": None}})
     assert target == {"a": {"b": "c"}}
+
+
+def test_merge_patch_exceeds_max_depth():
+    nested: dict = {"leaf": 1}
+    for _ in range(5):
+        nested = {"a": nested}
+    with pytest.raises(ValueError, match="MERGE_PATCH_DEPTH_EXCEEDED"):
+        merge_patch({}, nested, max_depth=3)

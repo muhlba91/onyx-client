@@ -48,7 +48,7 @@ def describe_exception(exc: BaseException) -> str:
             parts.append(f"message={redact(str(exc.message))!r}")
         try:
             url = urlsplit(str(exc.request_info.real_url))
-        except (AttributeError, ValueError):
+        except AttributeError, ValueError:
             url = None
         if url is not None and url.hostname:
             parts.append(f"host={url.hostname}")

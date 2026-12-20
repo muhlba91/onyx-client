@@ -40,6 +40,12 @@ class TestActiveCommand:
             == "ActiveCommand(source=None, action=Action.STOP, properties=None, best_before=1)"
         )
 
+    def test_create_filters_unknown_attributes(self):
+        command = ActiveCommand.create(
+            {"action": "stop", "attributes": ["fast", "future_attribute"]}
+        )
+        assert command.attributes == [CommandAttribute.FAST]
+
     def test_not_eq(self):
         command = ActiveCommand(None, Action.STOP, {}, [], 0, 1, [])
         assert command != ActiveCommand(
@@ -54,3 +60,4 @@ class TestActiveCommand:
         assert command != ActiveCommand(None, Action.STOP, {}, [], 0, 2, [])
         assert command != ActiveCommand(None, Action.STOP, {}, [], 0, 1, ["wind"])
         assert command != "stop"
+        assert command != object()

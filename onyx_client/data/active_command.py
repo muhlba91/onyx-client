@@ -51,8 +51,9 @@ class ActiveCommand:
             Action.convert(properties.get("action")),
             properties.get("properties"),
             [
-                CommandAttribute.convert(attribute)
+                converted
                 for attribute in properties.get("attributes") or []
+                if (converted := CommandAttribute.convert(attribute)) is not None
             ],
             properties.get("valid_from"),
             properties.get("best_before"),
@@ -60,14 +61,14 @@ class ActiveCommand:
         )
 
     def __eq__(self, other):
-        if isinstance(self, other.__class__):
-            return (
-                self.source == other.source
-                and self.action == other.action
-                and self.properties == other.properties
-                and self.attributes == other.attributes
-                and self.valid_from == other.valid_from
-                and self.best_before == other.best_before
-                and self.active_indicators == other.active_indicators
-            )
-        return False
+        if type(self) is not type(other):
+            return NotImplemented
+        return (
+            self.source == other.source
+            and self.action == other.action
+            and self.properties == other.properties
+            and self.attributes == other.attributes
+            and self.valid_from == other.valid_from
+            and self.best_before == other.best_before
+            and self.active_indicators == other.active_indicators
+        )

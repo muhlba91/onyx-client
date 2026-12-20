@@ -64,11 +64,11 @@ class DeviceType(Enum):
         return self == self.INPUT
 
     @staticmethod
-    def convert(lower: str | None) -> "DeviceType":
+    def convert(lower: str | None) -> DeviceType:
         """Get the device type from the Onyx API's type information.
 
         lower: the lower case device type identifier"""
         try:
             return DeviceType[lower.upper()]
-        except (KeyError, AttributeError):
+        except KeyError, AttributeError:
             return DeviceType.UNKNOWN

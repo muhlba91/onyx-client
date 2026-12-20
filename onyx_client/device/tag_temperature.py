@@ -16,8 +16,8 @@ class TagTemperature(Device):
         device_type: DeviceType,
         device_mode: DeviceMode,
         actions: list,
-        temperature: NumericValue = None,
-        humidity: NumericValue = None,
+        temperature: NumericValue | None = None,
+        humidity: NumericValue | None = None,
         **kwargs,
     ):
         """Initialize the temperature tag.

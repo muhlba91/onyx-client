@@ -38,10 +38,10 @@ class UpdateStatus:
         )
 
     def __eq__(self, other):
-        if isinstance(self, other.__class__):
-            return (
-                self.current == other.current
-                and self.available_version == other.available_version
-                and self.progress == other.progress
-            )
-        return False
+        if type(self) is not type(other):
+            return NotImplemented
+        return (
+            self.current == other.current
+            and self.available_version == other.available_version
+            and self.progress == other.progress
+        )

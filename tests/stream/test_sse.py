@@ -1,7 +1,10 @@
 """Tests for the Server-Sent Events parser."""
 
+from unittest.mock import patch
+
 import pytest
 
+from onyx_client.exception.invalid_stream_data import InvalidStreamDataException
 from onyx_client.stream.sse import parse
 
 
@@ -61,3 +64,25 @@ async def test_parse_keeps_further_spaces():
 @pytest.mark.asyncio
 async def test_parse_empty_event_name():
     assert await events("event:", "data: 1", "") == [("message", "1")]
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    "chunk",
+    [
+        ("data: 123", "data: 45", ""),
+        ("data: \U0001f600\U0001f600", ""),
+    ],
+)
+async def test_parse_exceeds_max_event_bytes(chunk):
+    with (
+        patch("onyx_client.stream.sse.STREAM_MAX_EVENT_BYTES", 5),
+        pytest.raises(InvalidStreamDataException, match="STREAM_EVENT_TOO_LARGE"),
+    ):
+        await events(*chunk)
+
+
+@pytest.mark.asyncio
+async def test_parse_exact_max_event_bytes():
+    with patch("onyx_client.stream.sse.STREAM_MAX_EVENT_BYTES", 5):
+        assert await events("data: 12", "data: 34", "") == [("message", "12\n34")]

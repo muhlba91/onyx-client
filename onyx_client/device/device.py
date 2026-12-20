@@ -44,6 +44,6 @@ class Device:
         )
 
     def __eq__(self, other):
-        if isinstance(self, other.__class__):
-            return self.identifier == other.identifier
-        return False
+        if type(self) is not type(other):
+            return NotImplemented
+        return self.identifier == other.identifier

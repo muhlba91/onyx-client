@@ -36,10 +36,10 @@ class EnumValue:
         return None if self.value is None else self.value == "true"
 
     def __eq__(self, other):
-        if isinstance(self, other.__class__):
-            return (
-                self.value == other.value
-                and self.values == other.values
-                and self.readonly == other.readonly
-            )
-        return False
+        if type(self) is not type(other):
+            return NotImplemented
+        return (
+            self.value == other.value
+            and self.values == other.values
+            and self.readonly == other.readonly
+        )

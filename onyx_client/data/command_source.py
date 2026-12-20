@@ -41,11 +41,11 @@ class CommandSource:
         )
 
     def __eq__(self, other):
-        if isinstance(self, other.__class__):
-            return (
-                self.source_type == other.source_type
-                and self.identifier == other.identifier
-                and self.name == other.name
-                and self.emoji == other.emoji
-            )
-        return False
+        if type(self) is not type(other):
+            return NotImplemented
+        return (
+            self.source_type == other.source_type
+            and self.identifier == other.identifier
+            and self.name == other.name
+            and self.emoji == other.emoji
+        )
