@@ -385,8 +385,8 @@ class TestUrlHelper:
 
     @pytest.mark.asyncio
     @pytest.mark.parametrize("method", ["get", "delete", "post"])
-    async def test_non_json_response_carries_no_token(
-        self, mock_response, session, method
+    async def test_non_json_response_returns_none_and_logs_no_token(
+        self, mock_response, session, method, caplog
     ):
         helper = UrlHelper(Configuration("finger", "t0k3n-dummy"), session)
         getattr(mock_response, method)(
@@ -395,7 +395,40 @@ class TestUrlHelper:
             body="<html>",
             content_type="text/html",
         )
-        with pytest.raises(aiohttp.ContentTypeError) as info:
+        assert await getattr(helper, f"perform_{method}_request")("/path") is None
+        assert "received invalid JSON" in caplog.text
+        assert "t0k3n-dummy" not in caplog.text
+        assert "Authorization" not in caplog.text
+
+    @pytest.mark.asyncio
+    @pytest.mark.parametrize("method", ["get", "delete", "post"])
+    async def test_broken_json_response_returns_none_and_logs_no_token(
+        self, mock_response, session, method, caplog
+    ):
+        helper = UrlHelper(Configuration("finger", "t0k3n-dummy"), session)
+        getattr(mock_response, method)(
+            f"{API_URL}/box/finger/api/{API_VERSION}/path",
+            status=200,
+            body="{",
+            content_type="application/json",
+        )
+        assert await getattr(helper, f"perform_{method}_request")("/path") is None
+        assert "received invalid JSON" in caplog.text
+        assert "t0k3n-dummy" not in caplog.text
+
+    @pytest.mark.asyncio
+    @pytest.mark.parametrize("method", ["get", "delete", "post"])
+    async def test_client_response_error_carries_no_token(
+        self, mock_response, session, method
+    ):
+        helper = UrlHelper(Configuration("finger", "t0k3n-dummy"), session)
+        url = aiohttp.client.URL(f"{API_URL}/box/finger/api/{API_VERSION}/path")
+        req_info = aiohttp.RequestInfo(url, method.upper(), helper._headers, url)
+        getattr(mock_response, method)(
+            f"{API_URL}/box/finger/api/{API_VERSION}/path",
+            exception=aiohttp.TooManyRedirects(req_info, ()),
+        )
+        with pytest.raises(aiohttp.ClientResponseError) as info:
             await getattr(helper, f"perform_{method}_request")("/path")
         assert "t0k3n-dummy" not in repr(info.value)
         assert "t0k3n-dummy" not in repr(info.value.args)

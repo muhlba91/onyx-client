@@ -2,10 +2,10 @@
 
 from typing import Any
 
-MAX_DEPTH = 64
+from .const import MERGE_PATCH_MAX_DEPTH
 
 
-def merge_patch(target: Any, patch: Any, max_depth: int = MAX_DEPTH) -> Any:
+def merge_patch(target: Any, patch: Any, max_depth: int = MERGE_PATCH_MAX_DEPTH) -> Any:
     """Apply a JSON merge patch to the target without modifying it.
 
     Objects are merged recursively up to max_depth, null removes a key,

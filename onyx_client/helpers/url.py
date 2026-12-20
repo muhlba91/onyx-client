@@ -1,5 +1,7 @@
 """Onyx Client URL helper."""
 
+import json
+import logging
 from typing import Any
 from urllib.parse import quote
 
@@ -17,7 +19,9 @@ from ..utils.const import (
     STREAM_READ_TIMEOUT,
 )
 from ..utils.response import check
-from ..utils.sanitize import strip_credentials
+from ..utils.sanitize import describe_exception, protect, strip_credentials
+
+_LOGGER = protect(logging.getLogger(__name__))
 
 
 def encode_path_segment(value: str) -> str:
@@ -36,6 +40,24 @@ def _request_timeout() -> aiohttp.ClientTimeout:
     return aiohttp.ClientTimeout(
         total=REQUEST_TIMEOUT, sock_connect=REQUEST_CONNECT_TIMEOUT
     )
+
+
+async def _decode_json(response: aiohttp.ClientResponse) -> Any | None:
+    """Decode a JSON response body, logging and returning None on decode errors.
+
+    response: the HTTP response to decode"""
+    try:
+        return await response.json()
+    except (
+        aiohttp.ContentTypeError,
+        json.JSONDecodeError,
+        UnicodeDecodeError,
+        RecursionError,
+    ) as ex:
+        # pragma: no mutate start
+        _LOGGER.error("received invalid JSON from ONYX API: %s", describe_exception(ex))
+        # pragma: no mutate end
+        return None
 
 
 class UrlHelper:
@@ -74,50 +96,41 @@ class UrlHelper:
         with_api: append the API version to the URL"""
         return f"{self._base_url(with_api=with_api)}{path}"
 
-    async def perform_get_request(
-        self,
-        path: str,
-        with_api: bool = True,
-        timeout: aiohttp.ClientTimeout | None = None,
-    ) -> Any | None:
+    async def perform_get_request(self, path: str, with_api: bool = True) -> Any | None:
         """Perform a GET request.
 
         path: the URL path
-        with_api: append the API version to the URL
-        timeout: the request timeout override (default: REQUEST_TIMEOUT)"""
+        with_api: append the API version to the URL"""
         try:
             async with self.client_session.get(
                 self._url(path, with_api=with_api),
                 headers=self._headers,
-                timeout=timeout or _request_timeout(),
+                timeout=_request_timeout(),
                 raise_for_status=False,
                 ssl=not self.config.is_local,
             ) as response:
                 if not check(response):
                     return None
-                return await response.json()
+                return await _decode_json(response)
         except aiohttp.ClientResponseError as ex:
             strip_credentials(ex)
             raise
 
-    async def perform_delete_request(
-        self, path: str, timeout: aiohttp.ClientTimeout | None = None
-    ) -> Any | None:
+    async def perform_delete_request(self, path: str) -> Any | None:
         """Perform a DELETE request.
 
-        path: the URL path
-        timeout: the request timeout override (default: REQUEST_TIMEOUT)"""
+        path: the URL path"""
         try:
             async with self.client_session.delete(
                 self._url(path),
                 headers=self._headers,
-                timeout=timeout or _request_timeout(),
+                timeout=_request_timeout(),
                 raise_for_status=False,
                 ssl=not self.config.is_local,
             ) as response:
                 if not check(response):
                     return None
-                return await response.json()
+                return await _decode_json(response)
         except aiohttp.ClientResponseError as ex:
             strip_credentials(ex)
             raise
@@ -144,28 +157,22 @@ class UrlHelper:
             ) as response:
                 if not check(response):
                     return None
-                return await response.json()
+                return await _decode_json(response)
         except aiohttp.ClientResponseError as ex:
             strip_credentials(ex)
             raise
 
-    async def perform_status_request(
-        self,
-        method: str,
-        path: str,
-        timeout: aiohttp.ClientTimeout | None = None,
-    ) -> int:
+    async def perform_status_request(self, method: str, path: str) -> int:
         """Perform a request and return only its HTTP status code.
 
         method: the HTTP method
-        path: the URL path
-        timeout: the request timeout override (default: REQUEST_TIMEOUT)"""
+        path: the URL path"""
         try:
             async with self.client_session.request(
                 method,
                 self._url(path),
                 headers=self._headers,
-                timeout=timeout or _request_timeout(),
+                timeout=_request_timeout(),
                 raise_for_status=False,
                 ssl=not self.config.is_local,
             ) as response:
