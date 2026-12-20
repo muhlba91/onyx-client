@@ -9,7 +9,7 @@ from ..exception.invalid_configuration import InvalidConfigurationException
 from ..utils.const import API_VERSION, DEPRECATED_API_VERSION
 from ..utils.sanitize import MASK
 
-_HOSTNAME_LABEL = re.compile(r"^[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?$")
+_HOSTNAME_LABEL = re.compile(r"^[A-Za-z0-9_](?:[A-Za-z0-9_-]{0,61}[A-Za-z0-9_])?$")
 
 
 def _has_disallowed_chars(value: str) -> bool:

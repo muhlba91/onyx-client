@@ -36,6 +36,8 @@ class TestConfiguration:
         ("raw", "expected"),
         [
             ("localhost", "localhost"),
+            ("my_host", "my_host"),
+            ("onyx_center.local", "onyx_center.local"),
             (" 192.168.1.1 ", "192.168.1.1"),
             ("192.168.1.1:8443", "192.168.1.1:8443"),
             ("onyx.local.", "onyx.local."),
