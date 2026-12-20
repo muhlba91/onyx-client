@@ -10,3 +10,31 @@ uv = "0.13.5"
 actionlint = "1.7.12"
 rumdl = "v0.4.2"
 "pipx:poetry" = { version = "2.4.1", python = "3.14" }
+
+[tasks.lint]
+description = "Run all repository lint and format checks"
+run = [
+  "poetry check",
+  "poetry run ruff check .",
+  "poetry run ruff format --check .",
+  "actionlint",
+  "rumdl check --exclude CHANGELOG.md .",
+]
+
+[tasks.fix]
+description = "Auto-fix lint issues and format code"
+run = [
+  "poetry run ruff check --fix .",
+  "poetry run ruff format .",
+]
+
+[tasks.test]
+description = "Run pytest test suite"
+run = ["poetry run pytest"]
+
+[tasks.coverage]
+description = "Run tests and write coverage XML report"
+run = [
+  "poetry run pytest",
+  "poetry run coverage xml",
+]

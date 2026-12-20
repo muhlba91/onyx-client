@@ -1,4 +1,7 @@
 ---
+default_install_hook_types:
+  - pre-commit
+  - commit-msg
 repos:
   - repo: https://github.com/astral-sh/ruff-pre-commit
     rev: v0.17.8
@@ -33,7 +36,7 @@ repos:
     hooks:
       - id: actionlint
         name: actionlint
-        entry: actionlint
+        entry: mise exec -- actionlint
         language: system
         files: ^\.github/workflows/.+\.ya?ml$
       - id: rumdl
