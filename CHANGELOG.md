@@ -1,6 +1,16 @@
 # Changelog
 
 
+## [13.0.1](https://github.com/muhlba91/onyx-client/compare/v13.0.0...v13.0.1) (2026-12-26)
+
+
+### Miscellaneous Chores
+
+* **deps:** update dependency rumdl to v0.4.3 ([93b84db](https://github.com/muhlba91/onyx-client/commit/93b84dbbb9848a8bc7b82fec53c09ec8f115f166))
+* **deps:** update dependency rumdl to v0.4.4 ([aec513e](https://github.com/muhlba91/onyx-client/commit/aec513efae7852464b2ab6bed33ec5d011725ae0))
+* **deps:** update jdx/mise-action action to v5.7.0 ([c1c0fbf](https://github.com/muhlba91/onyx-client/commit/c1c0fbf87625a1fd9d61c2192d2e020a6ff3bf51))
+* **deps:** update jdx/mise-action action to v5.7.1 ([129d2d3](https://github.com/muhlba91/onyx-client/commit/129d2d30d9bcf21db4f6ac2b876c27d63a4afd2e))
+
 ## [13.0.0](https://github.com/muhlba91/onyx-client/compare/v12.0.2...v13.0.0) (2026-12-20)
 
 
