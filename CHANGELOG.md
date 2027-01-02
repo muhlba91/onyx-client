@@ -1,6 +1,22 @@
 # Changelog
 
 
+## [13.0.1](https://github.com/muhlba91/onyx-client/compare/v13.0.0...v13.0.1) (2027-01-02)
+
+
+### Miscellaneous Chores
+
+* **deps:** update dependency coverage to v7.18.1 ([6fa1838](https://github.com/muhlba91/onyx-client/commit/6fa1838737c220f02fdb1dfa30602a4ee10ee90c))
+* **deps:** update dependency rumdl to v0.4.3 ([93b84db](https://github.com/muhlba91/onyx-client/commit/93b84dbbb9848a8bc7b82fec53c09ec8f115f166))
+* **deps:** update dependency rumdl to v0.4.4 ([aec513e](https://github.com/muhlba91/onyx-client/commit/aec513efae7852464b2ab6bed33ec5d011725ae0))
+* **deps:** update dependency rumdl to v0.4.5 ([a240b1f](https://github.com/muhlba91/onyx-client/commit/a240b1f5be85ba0fe9be756a84eb010b523ba1c1))
+* **deps:** update dependency rumdl to v0.5.0 ([d33c639](https://github.com/muhlba91/onyx-client/commit/d33c639ca6cd4f5e1883294539122c0980750df1))
+* **deps:** update jdx/mise-action action to v5.7.0 ([c1c0fbf](https://github.com/muhlba91/onyx-client/commit/c1c0fbf87625a1fd9d61c2192d2e020a6ff3bf51))
+* **deps:** update jdx/mise-action action to v5.7.1 ([129d2d3](https://github.com/muhlba91/onyx-client/commit/129d2d30d9bcf21db4f6ac2b876c27d63a4afd2e))
+* **deps:** update jdx/mise-action action to v5.8.0 ([81873af](https://github.com/muhlba91/onyx-client/commit/81873afa69db07bb28107803192d5a62c2b9622e))
+* **deps:** update jdx/mise-action action to v5.9.0 ([ede09db](https://github.com/muhlba91/onyx-client/commit/ede09db86c5644c01c05b970e9f93044ade8058b))
+* **deps:** update jdx/mise-action action to v5.9.1 ([75eae5b](https://github.com/muhlba91/onyx-client/commit/75eae5b368a4e367d8edf7cbe39a9bcd18a6e9a7))
+
 ## [13.0.0](https://github.com/muhlba91/onyx-client/compare/v12.0.2...v13.0.0) (2026-12-20)
 
 
